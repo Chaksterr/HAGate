@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <rect width="1000" height="470" fill="#ffffff"/>
+  <text x="500" y="34" text-anchor="middle" font-size="22" font-weight="700" fill="#0f172a">Split-brain: the danger of automatic site failover</text>
+
+  <!-- PROBLEM -->
+  <rect x="15" y="55" width="520" height="400" rx="12" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>
+  <text x="275" y="83" text-anchor="middle" font-size="17" font-weight="700" fill="#b91c1c">THE PROBLEM</text>
+  <text x="275" y="103" text-anchor="middle" font-size="12" fill="#475569">Only the IPsec tunnel is cut. Both sites are actually alive.</text>
+
+  <rect x="35" y="120" width="190" height="150" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+  <text x="130" y="145" text-anchor="middle" font-size="14" font-weight="700" fill="#1d4ed8">SITE A</text>
+  <text x="130" y="170" text-anchor="middle" font-size="12" fill="#0f172a">"I am the PRIMARY"</text>
+  <rect x="55" y="185" width="150" height="26" rx="4" fill="#dbeafe"/>
+  <text x="130" y="203" text-anchor="middle" font-size="11" fill="#1e3a8a">user 1: order #101 = shoes</text>
+  <rect x="55" y="218" width="150" height="26" rx="4" fill="#dbeafe"/>
+  <text x="130" y="236" text-anchor="middle" font-size="11" fill="#1e3a8a">stock(shoes) = 4</text>
+
+  <rect x="325" y="120" width="190" height="150" rx="10" fill="#ffffff" stroke="#16a34a" stroke-width="2"/>
+  <text x="420" y="145" text-anchor="middle" font-size="14" font-weight="700" fill="#15803d">SITE B</text>
+  <text x="420" y="165" text-anchor="middle" font-size="12" fill="#0f172a">"A is silent, so A is dead.</text>
+  <text x="420" y="180" text-anchor="middle" font-size="12" fill="#0f172a">I PROMOTE myself!"</text>
+  <rect x="345" y="190" width="150" height="26" rx="4" fill="#dcfce7"/>
+  <text x="420" y="208" text-anchor="middle" font-size="11" fill="#14532d">user 2: order #101 = hat</text>
+  <rect x="345" y="223" width="150" height="26" rx="4" fill="#dcfce7"/>
+  <text x="420" y="241" text-anchor="middle" font-size="11" fill="#14532d">stock(shoes) = 5</text>
+
+  <line x1="228" y1="195" x2="262" y2="195" stroke="#7c3aed" stroke-width="4"/>
+  <line x1="288" y1="195" x2="322" y2="195" stroke="#7c3aed" stroke-width="4"/>
+  <path d="M268,178 L282,192 L268,198 L282,212" fill="none" stroke="#dc2626" stroke-width="4"/>
+  <text x="275" y="232" text-anchor="middle" font-size="11" font-weight="700" fill="#7c3aed">IPsec</text>
+  <text x="275" y="247" text-anchor="middle" font-size="11" font-weight="700" fill="#dc2626">CUT</text>
+
+  <text x="35" y="305" font-size="14" font-weight="700" fill="#b91c1c">Result: TWO primaries accept writes at the same time</text>
+  <text x="35" y="330" font-size="13" fill="#334155">- two different orders with the same number #101</text>
+  <text x="35" y="352" font-size="13" fill="#334155">- stock is different on each side</text>
+  <text x="35" y="374" font-size="13" fill="#334155">- when the tunnel comes back, the data has DIVERGED:</text>
+  <text x="35" y="396" font-size="13" fill="#334155">   no tool can merge it automatically</text>
+  <text x="35" y="428" font-size="13" font-weight="700" fill="#b91c1c">Cleaning this up is worse than the downtime would have been.</text>
+
+  <!-- SOLUTIONS -->
+  <rect x="550" y="55" width="435" height="400" rx="12" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+  <text x="767" y="83" text-anchor="middle" font-size="17" font-weight="700" fill="#15803d">THE SOLUTIONS</text>
+
+  <text x="570" y="112" font-size="14" font-weight="700" fill="#0f172a">1. Quorum with a witness (3rd vote)</text>
+  <circle cx="640" cy="165" r="26" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/><text x="640" y="170" text-anchor="middle" font-size="13" font-weight="700" fill="#1d4ed8">A</text>
+  <circle cx="800" cy="165" r="26" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/><text x="800" y="170" text-anchor="middle" font-size="13" font-weight="700" fill="#15803d">B</text>
+  <circle cx="720" cy="235" r="22" fill="#fef3c7" stroke="#d97706" stroke-width="2"/><text x="720" y="240" text-anchor="middle" font-size="12" font-weight="700" fill="#92400e">W</text>
+  <line x1="666" y1="165" x2="774" y2="165" stroke="#dc2626" stroke-width="2" stroke-dasharray="6 4"/>
+  <line x1="660" y1="183" x2="702" y2="220" stroke="#334155" stroke-width="2"/>
+  <line x1="780" y1="183" x2="738" y2="220" stroke="#334155" stroke-width="2"/>
+  <text x="840" y="150" font-size="11" fill="#334155">W = witness in a</text>
+  <text x="840" y="165" font-size="11" fill="#334155">3rd location</text>
+  <text x="840" y="190" font-size="11" fill="#334155">A node may act as</text>
+  <text x="840" y="205" font-size="11" fill="#334155">primary only if it sees</text>
+  <text x="840" y="220" font-size="11" font-weight="700" fill="#334155">a majority (2 of 3)</text>
+
+  <text x="570" y="292" font-size="14" font-weight="700" fill="#0f172a">2. Fencing / STONITH</text>
+  <text x="570" y="311" font-size="12" fill="#334155">Before B takes over, make SURE A can't write anymore</text>
+  <text x="570" y="327" font-size="12" fill="#334155">(power it off, block it at the firewall, read_only=ON).</text>
+
+  <text x="570" y="359" font-size="14" font-weight="700" fill="#0f172a">3. Human decision for site failover</text>
+  <text x="570" y="378" font-size="12" fill="#334155">A person checks that A is really dead before promoting B.</text>
+  <text x="570" y="394" font-size="12" fill="#334155">Slower (bigger RTO) but safe. This is the HAGate choice.</text>
+
+  <text x="570" y="426" font-size="14" font-weight="700" fill="#0f172a">4. Replica stays read_only until promoted</text>
+</svg>

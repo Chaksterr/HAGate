@@ -8,8 +8,34 @@ db_ip: 10.0.2.8
 web_ip: 10.0.2.7
 ha_master_ip: 10.0.2.5
 ha_backup_ip: 10.0.2.6
+k3s_agent_ip: 10.0.2.9
 vrid: 51
 vrrp_pass: Secret12
 db_name: appdb
 db_user: app
 db_pass: app123
+# v2 (Disaster Recovery) - k3s installed offline
+offline_dir: "{{ playbook_dir }}/../../offline"   # HAGate/offline on the laptop (not in git)
+k8s_dir: "{{ playbook_dir }}/../k8s"              # site-a/k8s (web.yaml, monitoring.yaml)
+k3s_server_ip: "{{ web_ip }}"                     # sitea-web = control plane
+k3s_images:                                       # docker save files, imported into k3s
+  - hagate-web.tar
+  - monitoring.tar
+
+# v2 Step 7 - MySQL replication (A = primary, B = replica)
+mysql_role: primary           # Site B: replica
+mysql_server_id: 1            # Site B: 2  (must be different on each server)
+peer_db_ip: 10.15.15.8        # the other site's MySQL (Site B: 10.0.2.8)
+repl_user: repl
+repl_pass: repl123
+seed_file: "{{ offline_dir }}/replication/start.sql"   # starting copy of appdb, made on A, given to B
+
+# v2 Step 8 - backups (A = sender, B = receiver + restore test)
+backup_role: sender           # Site B: receiver
+backup_peer: "{{ peer_db_ip }}"
+backup_user: backup           # user on the receiving site
+backup_local_dir: /var/backups/mysql
+backup_remote_dir: /var/backups/from-site-a
+backup_keep_days: 7
+backup_cron: "0 * * * *"      # every hour, at minute 0
+backup_pubkey_file: "{{ offline_dir }}/backup/id_ed25519.pub"   # made on A, given to B

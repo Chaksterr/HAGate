@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker>
+    <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ea580c"/></marker>
+  </defs>
+  <rect width="1000" height="560" fill="#ffffff"/>
+  <text x="500" y="34" text-anchor="middle" font-size="22" font-weight="700" fill="#0f172a">Synchronous vs Asynchronous vs Semi-synchronous replication</text>
+  <text x="500" y="58" text-anchor="middle" font-size="13" fill="#475569">When does the application get its "OK"? The answer decides your RPO and your write speed.</text>
+
+  <!-- ===== SYNC ===== -->
+  <rect x="10" y="75" width="320" height="470" rx="12" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+  <text x="170" y="102" text-anchor="middle" font-size="17" font-weight="700" fill="#15803d">SYNCHRONOUS</text>
+  <g font-size="12" text-anchor="middle" font-weight="700" fill="#0f172a">
+    <rect x="25" y="115" width="70" height="28" rx="5" fill="#e2e8f0"/><text x="60" y="134">App</text>
+    <rect x="120" y="115" width="90" height="28" rx="5" fill="#bfdbfe"/><text x="165" y="134">Primary A</text>
+    <rect x="235" y="115" width="85" height="28" rx="5" fill="#a7f3d0"/><text x="277" y="134">Replica B</text>
+  </g>
+  <g stroke="#94a3b8" stroke-dasharray="4 4"><line x1="60" y1="143" x2="60" y2="370"/><line x1="165" y1="143" x2="165" y2="370"/><line x1="277" y1="143" x2="277" y2="370"/></g>
+  <g font-size="11" fill="#334155" text-anchor="middle">
+    <line x1="62" y1="180" x2="161" y2="180" stroke="#334155" stroke-width="2" marker-end="url(#ad)"/><text x="112" y="173">1. INSERT</text>
+    <line x1="167" y1="230" x2="273" y2="230" stroke="#334155" stroke-width="2" marker-end="url(#ad)"/><text x="221" y="223">2. send over IPsec</text>
+    <line x1="275" y1="280" x2="169" y2="280" stroke="#16a34a" stroke-width="2" marker-end="url(#ag)"/><text x="221" y="273">3. "written"</text>
+    <line x1="163" y1="330" x2="64" y2="330" stroke="#16a34a" stroke-width="2.5" marker-end="url(#ag)"/><text x="112" y="323" font-weight="700" fill="#15803d">4. OK</text>
+  </g>
+  <text x="25" y="400" font-size="14" font-weight="700" fill="#15803d">RPO = 0 (no data loss)</text>
+  <text x="25" y="425" font-size="12" fill="#334155">+ the replica always has every write</text>
+  <text x="25" y="447" font-size="12" fill="#334155">- every write waits for the round trip</text>
+  <text x="25" y="465" font-size="12" fill="#334155">   to site B (slow over a WAN)</text>
+  <text x="25" y="487" font-size="12" fill="#334155">- if B or the tunnel is down, writes</text>
+  <text x="25" y="505" font-size="12" fill="#334155">   on A block</text>
+  <text x="25" y="530" font-size="12" fill="#15803d">Ex: Galera, DRBD protocol C</text>
+
+  <!-- ===== ASYNC ===== -->
+  <rect x="340" y="75" width="320" height="470" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="3"/>
+  <text x="500" y="102" text-anchor="middle" font-size="17" font-weight="700" fill="#1d4ed8">ASYNCHRONOUS</text>
+  <rect x="560" y="383" width="92" height="22" rx="11" fill="#2563eb"/>
+  <text x="606" y="398" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">HAGate v2</text>
+  <g font-size="12" text-anchor="middle" font-weight="700" fill="#0f172a">
+    <rect x="355" y="115" width="70" height="28" rx="5" fill="#e2e8f0"/><text x="390" y="134">App</text>
+    <rect x="450" y="115" width="90" height="28" rx="5" fill="#bfdbfe"/><text x="495" y="134">Primary A</text>
+    <rect x="565" y="115" width="85" height="28" rx="5" fill="#a7f3d0"/><text x="607" y="134">Replica B</text>
+  </g>
+  <g stroke="#94a3b8" stroke-dasharray="4 4"><line x1="390" y1="143" x2="390" y2="370"/><line x1="495" y1="143" x2="495" y2="370"/><line x1="607" y1="143" x2="607" y2="370"/></g>
+  <g font-size="11" fill="#334155" text-anchor="middle">
+    <line x1="392" y1="180" x2="491" y2="180" stroke="#334155" stroke-width="2" marker-end="url(#ad)"/><text x="442" y="173">1. INSERT</text>
+    <line x1="493" y1="225" x2="394" y2="225" stroke="#16a34a" stroke-width="2.5" marker-end="url(#ag)"/><text x="442" y="218" font-weight="700" fill="#15803d">2. OK (immediately)</text>
+    <rect x="500" y="245" width="100" height="40" rx="4" fill="#fee2e2"/>
+    <text x="550" y="262" font-size="10" fill="#b91c1c">replication lag</text>
+    <text x="550" y="277" font-size="10" fill="#b91c1c">(lost if A dies now)</text>
+    <line x1="497" y1="320" x2="603" y2="320" stroke="#334155" stroke-width="2" marker-end="url(#ad)"/><text x="550" y="308">3. sent later (ms to s)</text>
+  </g>
+  <text x="355" y="400" font-size="14" font-weight="700" fill="#1d4ed8">RPO = replication lag</text>
+  <text x="355" y="425" font-size="12" fill="#334155">+ fast: the app never waits for B</text>
+  <text x="355" y="447" font-size="12" fill="#334155">+ A keeps working if the tunnel is down</text>
+  <text x="355" y="469" font-size="12" fill="#334155">- writes not yet sent are lost</text>
+  <text x="355" y="487" font-size="12" fill="#334155">   if A dies</text>
+  <text x="355" y="509" font-size="12" fill="#334155">- lag grows if the link is slow</text>
+  <text x="355" y="530" font-size="12" fill="#1d4ed8">Ex: MySQL default replication</text>
+
+  <!-- ===== SEMI-SYNC ===== -->
+  <rect x="670" y="75" width="320" height="470" rx="12" fill="#fff7ed" stroke="#ea580c" stroke-width="2"/>
+  <text x="830" y="102" text-anchor="middle" font-size="17" font-weight="700" fill="#c2410c">SEMI-SYNCHRONOUS</text>
+  <g font-size="12" text-anchor="middle" font-weight="700" fill="#0f172a">
+    <rect x="685" y="115" width="70" height="28" rx="5" fill="#e2e8f0"/><text x="720" y="134">App</text>
+    <rect x="780" y="115" width="90" height="28" rx="5" fill="#bfdbfe"/><text x="825" y="134">Primary A</text>
+    <rect x="895" y="115" width="85" height="28" rx="5" fill="#a7f3d0"/><text x="937" y="134">Replica B</text>
+  </g>
+  <g stroke="#94a3b8" stroke-dasharray="4 4"><line x1="720" y1="143" x2="720" y2="370"/><line x1="825" y1="143" x2="825" y2="370"/><line x1="937" y1="143" x2="937" y2="370"/></g>
+  <g font-size="11" fill="#334155" text-anchor="middle">
+    <line x1="722" y1="180" x2="821" y2="180" stroke="#334155" stroke-width="2" marker-end="url(#ad)"/><text x="772" y="173">1. INSERT</text>
+    <line x1="827" y1="230" x2="933" y2="230" stroke="#334155" stroke-width="2" marker-end="url(#ad)"/><text x="881" y="223">2. send event</text>
+    <line x1="935" y1="280" x2="829" y2="280" stroke="#ea580c" stroke-width="2" marker-end="url(#ao)"/><text x="881" y="266">3. "received"</text>
+    <text x="881" y="296" font-size="10" fill="#9a3412">(not applied yet)</text>
+    <line x1="823" y1="330" x2="724" y2="330" stroke="#16a34a" stroke-width="2.5" marker-end="url(#ag)"/><text x="772" y="323" font-weight="700" fill="#15803d">4. OK</text>
+  </g>
+  <text x="685" y="400" font-size="14" font-weight="700" fill="#c2410c">RPO ~ 0</text>
+  <text x="685" y="425" font-size="12" fill="#334155">+ at least one replica has the event</text>
+  <text x="685" y="447" font-size="12" fill="#334155">+ faster than sync: waits for receipt,</text>
+  <text x="685" y="465" font-size="12" fill="#334155">   not for the write to be applied</text>
+  <text x="685" y="487" font-size="12" fill="#334155">- after a timeout it falls back to</text>
+  <text x="685" y="505" font-size="12" fill="#334155">   async (then RPO is not 0 anymore)</text>
+  <text x="685" y="530" font-size="12" fill="#c2410c">Ex: MySQL rpl_semi_sync plugin</text>
+</svg>

@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 520" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker>
+    <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ea580c"/></marker>
+  </defs>
+  <rect width="1000" height="520" fill="#ffffff"/>
+  <text x="500" y="34" text-anchor="middle" font-size="22" font-weight="700" fill="#0f172a">High Availability vs Disaster Recovery vs Backup</text>
+
+  <!-- ============ HA ============ -->
+  <rect x="15" y="55" width="310" height="390" rx="12" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+  <text x="170" y="84" text-anchor="middle" font-size="17" font-weight="700" fill="#15803d">HIGH AVAILABILITY</text>
+  <text x="170" y="104" text-anchor="middle" font-size="13" fill="#15803d">inside ONE site</text>
+  <rect x="35" y="118" width="270" height="150" rx="8" fill="#ffffff" stroke="#86efac" stroke-dasharray="5 4"/>
+  <text x="45" y="136" font-size="11" fill="#64748b">Site A</text>
+  <rect x="115" y="130" width="110" height="28" rx="14" fill="#fef3c7" stroke="#d97706"/>
+  <text x="170" y="149" text-anchor="middle" font-size="12" font-weight="700" fill="#92400e">VIP 10.0.2.100</text>
+  <rect x="50" y="200" width="105" height="44" rx="6" fill="#fee2e2" stroke="#dc2626"/>
+  <text x="102" y="227" text-anchor="middle" font-size="12" fill="#7f1d1d">HAProxy 1</text>
+  <line x1="55" y1="204" x2="150" y2="240" stroke="#dc2626" stroke-width="3"/>
+  <line x1="150" y1="204" x2="55" y2="240" stroke="#dc2626" stroke-width="3"/>
+  <rect x="185" y="200" width="105" height="44" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+  <text x="237" y="220" text-anchor="middle" font-size="12" font-weight="700" fill="#14532d">HAProxy 2</text>
+  <text x="237" y="236" text-anchor="middle" font-size="10" fill="#14532d">now owns the VIP</text>
+  <path d="M190,158 Q230,170 235,196" fill="none" stroke="#16a34a" stroke-width="2" marker-end="url(#ag)"/>
+  <text x="25" y="295" font-size="13" font-weight="700" fill="#0f172a">Protects against:</text>
+  <text x="25" y="313" font-size="13" fill="#334155">one machine or process failing</text>
+  <text x="25" y="340" font-size="13" font-weight="700" fill="#0f172a">Speed:</text>
+  <text x="25" y="358" font-size="13" fill="#334155">seconds, fully automatic</text>
+  <text x="25" y="385" font-size="13" font-weight="700" fill="#0f172a">Data loss:</text>
+  <text x="25" y="403" font-size="13" fill="#334155">none</text>
+  <text x="25" y="430" font-size="12" fill="#15803d">Keepalived VRRP, k3s restarting pods</text>
+
+  <!-- ============ DR ============ -->
+  <rect x="345" y="55" width="310" height="390" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="500" y="84" text-anchor="middle" font-size="17" font-weight="700" fill="#1d4ed8">DISASTER RECOVERY</text>
+  <text x="500" y="104" text-anchor="middle" font-size="13" fill="#1d4ed8">between TWO sites</text>
+  <rect x="362" y="125" width="115" height="135" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>
+  <text x="419" y="150" text-anchor="middle" font-size="13" font-weight="700" fill="#7f1d1d">SITE A</text>
+  <text x="419" y="200" text-anchor="middle" font-size="12" fill="#7f1d1d">fire / power cut</text>
+  <text x="419" y="216" text-anchor="middle" font-size="12" fill="#7f1d1d">ENTIRE SITE LOST</text>
+  <line x1="370" y1="133" x2="469" y2="252" stroke="#dc2626" stroke-width="3" opacity="0.6"/>
+  <line x1="469" y1="133" x2="370" y2="252" stroke="#dc2626" stroke-width="3" opacity="0.6"/>
+  <rect x="523" y="125" width="115" height="135" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+  <text x="580" y="150" text-anchor="middle" font-size="13" font-weight="700" fill="#14532d">SITE B</text>
+  <text x="580" y="196" text-anchor="middle" font-size="12" fill="#14532d">replica promoted,</text>
+  <text x="580" y="212" text-anchor="middle" font-size="12" fill="#14532d">DNS points here,</text>
+  <text x="580" y="228" text-anchor="middle" font-size="12" fill="#14532d">takes the users</text>
+  <line x1="480" y1="185" x2="518" y2="185" stroke="#2563eb" stroke-width="3" marker-end="url(#ab)"/>
+  <text x="500" y="178" text-anchor="middle" font-size="10" font-weight="700" fill="#1d4ed8">failover</text>
+  <text x="355" y="295" font-size="13" font-weight="700" fill="#0f172a">Protects against:</text>
+  <text x="355" y="313" font-size="13" fill="#334155">loss of a whole site</text>
+  <text x="355" y="340" font-size="13" font-weight="700" fill="#0f172a">Speed:</text>
+  <text x="355" y="358" font-size="13" fill="#334155">minutes to hours, often a human decides</text>
+  <text x="355" y="385" font-size="13" font-weight="700" fill="#0f172a">Data loss:</text>
+  <text x="355" y="403" font-size="13" fill="#334155">replication lag (seconds)</text>
+  <text x="355" y="430" font-size="12" fill="#1d4ed8">site B, MySQL replica via IPsec, DNS</text>
+
+  <!-- ============ BACKUP ============ -->
+  <rect x="675" y="55" width="310" height="390" rx="12" fill="#fff7ed" stroke="#ea580c" stroke-width="2"/>
+  <text x="830" y="84" text-anchor="middle" font-size="17" font-weight="700" fill="#c2410c">BACKUP</text>
+  <text x="830" y="104" text-anchor="middle" font-size="13" fill="#c2410c">copies back in TIME</text>
+  <line x1="695" y1="215" x2="970" y2="215" stroke="#334155" stroke-width="2" marker-end="url(#ad)"/>
+  <g font-size="11" fill="#7c2d12" text-anchor="middle">
+    <rect x="700" y="185" width="44" height="26" rx="4" fill="#fed7aa" stroke="#ea580c"/><text x="722" y="202">Mon</text>
+    <rect x="752" y="185" width="44" height="26" rx="4" fill="#fed7aa" stroke="#ea580c"/><text x="774" y="202">Tue</text>
+    <rect x="804" y="185" width="44" height="26" rx="4" fill="#fed7aa" stroke="#ea580c" stroke-width="2.5"/><text x="826" y="202">Wed</text>
+    <rect x="856" y="185" width="44" height="26" rx="4" fill="#fed7aa" stroke="#ea580c"/><text x="878" y="202">Thu</text>
+  </g>
+  <text x="945" y="240" text-anchor="middle" font-size="11" fill="#334155">now</text>
+  <rect x="910" y="190" width="34" height="20" rx="4" fill="#fee2e2" stroke="#dc2626"/>
+  <text x="927" y="204" text-anchor="middle" font-size="10" fill="#7f1d1d">bad</text>
+  <path d="M826,183 Q870,130 925,186" fill="none" stroke="#ea580c" stroke-width="2" marker-end="url(#ao)"/>
+  <text x="872" y="140" text-anchor="middle" font-size="11" font-weight="700" fill="#c2410c">restore Wednesday</text>
+  <text x="830" y="258" text-anchor="middle" font-size="11" fill="#64748b">(data deleted Thursday evening)</text>
+  <text x="685" y="295" font-size="13" font-weight="700" fill="#0f172a">Protects against:</text>
+  <text x="685" y="313" font-size="13" fill="#334155">deletion, corruption, ransomware,</text>
+  <text x="685" y="329" font-size="13" fill="#334155">human error</text>
+  <text x="685" y="352" font-size="13" font-weight="700" fill="#0f172a">Speed:</text>
+  <text x="685" y="370" font-size="13" fill="#334155">slowest (restoring takes time)</text>
+  <text x="685" y="393" font-size="13" font-weight="700" fill="#0f172a">Data loss:</text>
+  <text x="685" y="411" font-size="13" fill="#334155">everything since the last backup</text>
+  <text x="685" y="434" font-size="12" fill="#c2410c">mysqldump, snapshots, restore test</text>
+
+  <rect x="15" y="462" width="970" height="46" rx="10" fill="#0f172a"/>
+  <text x="500" y="491" text-anchor="middle" font-size="14" fill="#ffffff">You need all three: HA does not survive a fire · DR also copies your mistakes · backups are slow to restore</text>
+</svg>

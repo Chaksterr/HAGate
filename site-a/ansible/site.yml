@@ -7,12 +7,44 @@
     - role: mysql
       tags: [mysql]
 
-- name: Web server
+# v2 - Step 8: hourly backup to the other site (+ restore test on B with --tags restore_test)
+- name: Backups
+  hosts: db
+  become: true
+  roles:
+    - role: backup
+      tags: [backup]
+
+# v1 used the "web" role (Apache on sitea-web). In v2 the website runs in k3s,
+# so the "web" role is no longer played; its template index.php.j2 is reused by k8s_apps.
+
+# v2 - Steps 1 and 3: k3s control plane (sitea-web)
+- name: k3s server
   hosts: web
   become: true
   roles:
-    - role: web
-      tags: [web]
+    - role: k3s_files
+      tags: [k3s]
+    - role: k3s_server
+      tags: [k3s]
+
+# v2 - Step 3: k3s worker (sitea-k3s-agent), joins the server
+- name: k3s agent
+  hosts: k3s_agent
+  become: true
+  roles:
+    - role: k3s_files
+      tags: [k3s]
+    - role: k3s_agent
+      tags: [k3s]
+
+# v2 - Steps 4 and 5: website + monitoring inside k3s
+- name: Apps in k3s
+  hosts: web
+  become: true
+  roles:
+    - role: k8s_apps
+      tags: [apps]
 
 - name: Load balancers
   hosts: ha

@@ -1,0 +1,92 @@
+---
+# v2 Step 7 - asynchronous MySQL replication with GTID
+#   primary (Site A): binlog on, user "repl" for the replica, starting copy (seed) sent to the laptop
+#   replica (Site B): read-only, loads the seed once, then follows the primary
+
+# ---------- both ----------
+- name: Replication settings (binlog, GTID, server-id, read-only on the replica)
+  ansible.builtin.template:
+    src: replication.cnf.j2
+    dest: /etc/mysql/mysql.conf.d/zz-replication.cnf
+    mode: "0644"
+  notify: Restart mysql
+
+- name: Apply the replication settings now
+  ansible.builtin.meta: flush_handlers
+
+# ---------- primary (Site A) ----------
+- name: User that the replica logs in with (only from the replica's IP, only REPLICATION SLAVE)
+  ansible.builtin.command:
+    cmd: mysql
+    stdin: |
+      CREATE USER IF NOT EXISTS '{{ repl_user }}'@'{{ peer_db_ip }}' IDENTIFIED BY '{{ repl_pass }}';
+      GRANT REPLICATION SLAVE ON *.* TO '{{ repl_user }}'@'{{ peer_db_ip }}';
+  changed_when: false
+  no_log: true
+  when: mysql_role == 'primary'
+
+- name: Starting copy of the database, with its GTID position (made once)
+  ansible.builtin.shell: >
+    mysqldump --databases {{ db_name }} --single-transaction --set-gtid-purged=ON
+    > /var/backups/hagate-seed.sql
+  args:
+    creates: /var/backups/hagate-seed.sql
+  when: mysql_role == 'primary'
+
+- name: Bring the starting copy to the laptop (give this file to Site B)
+  ansible.builtin.fetch:
+    src: /var/backups/hagate-seed.sql
+    dest: "{{ seed_file }}"
+    flat: true
+  when: mysql_role == 'primary'
+
+# ---------- replica (Site B) ----------
+- name: Already following the primary?
+  ansible.builtin.stat:
+    path: /var/lib/hagate-replica-done
+  register: replica_done
+  when: mysql_role == 'replica'
+
+- name: Put the starting copy (from Site A) on the replica
+  ansible.builtin.copy:
+    src: "{{ seed_file }}"
+    dest: /var/backups/hagate-seed.sql
+    mode: "0600"
+  when: mysql_role == 'replica' and not replica_done.stat.exists
+
+- name: Load the copy and start following the primary (only once)
+  ansible.builtin.command:
+    cmd: mysql
+    stdin: |
+      SET GLOBAL super_read_only = OFF;
+      RESET MASTER;
+      SOURCE /var/backups/hagate-seed.sql;
+      CHANGE REPLICATION SOURCE TO
+        SOURCE_HOST = '{{ peer_db_ip }}',
+        SOURCE_USER = '{{ repl_user }}',
+        SOURCE_PASSWORD = '{{ repl_pass }}',
+        SOURCE_AUTO_POSITION = 1,
+        GET_SOURCE_PUBLIC_KEY = 1;
+      START REPLICA;
+      SET GLOBAL super_read_only = ON;
+  no_log: true
+  when: mysql_role == 'replica' and not replica_done.stat.exists
+
+- name: Remember that the replica is set up (so it is never reloaded twice)
+  ansible.builtin.file:
+    path: /var/lib/hagate-replica-done
+    state: touch
+    mode: "0644"
+  when: mysql_role == 'replica' and not replica_done.stat.exists
+
+- name: Replication status
+  ansible.builtin.shell: mysql -e 'SHOW REPLICA STATUS\G' | grep -E 'Running:|Seconds_Behind|Last_.*Error:'
+  register: repl_status
+  changed_when: false
+  failed_when: false
+  when: mysql_role == 'replica'
+
+- name: Show the status (expect Yes / Yes / 0)
+  ansible.builtin.debug:
+    var: repl_status.stdout_lines
+  when: mysql_role == 'replica'

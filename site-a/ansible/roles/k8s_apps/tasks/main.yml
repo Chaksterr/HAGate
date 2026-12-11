@@ -1,0 +1,52 @@
+---
+# Steps 4 and 5: deploy the website and the monitoring into k3s (runs on the server).
+
+- name: Wait until both k3s nodes are Ready
+  ansible.builtin.command: k3s kubectl wait --for=condition=Ready node --all --timeout=300s
+  changed_when: false
+
+- name: Folder for the manifests
+  ansible.builtin.file:
+    path: /opt/hagate/k8s
+    state: directory
+    mode: "0755"
+
+- name: Copy the manifests (web.yaml, monitoring.yaml)
+  ansible.builtin.copy:
+    src: "{{ k8s_dir }}/{{ item }}"
+    dest: /opt/hagate/k8s/{{ item }}
+    mode: "0644"
+  loop: [web.yaml, monitoring.yaml]
+
+- name: The PHP page, filled with this site's DB values (same template as v1)
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/roles/web/templates/index.php.j2"
+    dest: /opt/hagate/index.php
+    mode: "0644"
+
+- name: Namespace hagate
+  ansible.builtin.shell: k3s kubectl create namespace hagate --dry-run=client -o yaml | k3s kubectl apply -f -
+  register: out
+  changed_when: "'unchanged' not in out.stdout"
+
+- name: ConfigMap web-page (the page given to the pods)
+  ansible.builtin.shell: >
+    k3s kubectl -n hagate create configmap web-page
+    --from-file=index.php=/opt/hagate/index.php --dry-run=client -o yaml
+    | k3s kubectl apply -f -
+  register: out
+  changed_when: "'unchanged' not in out.stdout"
+
+- name: Website (Deployment, Service, Ingress)
+  ansible.builtin.command: k3s kubectl apply -f /opt/hagate/k8s/web.yaml
+  register: out
+  changed_when: "'configured' in out.stdout or 'created' in out.stdout"
+
+- name: Monitoring (Prometheus, exporters, Grafana)
+  ansible.builtin.command: k3s kubectl apply -f /opt/hagate/k8s/monitoring.yaml
+  register: out
+  changed_when: "'configured' in out.stdout or 'created' in out.stdout"
+
+- name: Wait until the website pods are ready
+  ansible.builtin.command: k3s kubectl -n hagate rollout status deployment/web --timeout=300s
+  changed_when: false

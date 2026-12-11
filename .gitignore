@@ -10,8 +10,5 @@
 .idea/
 .vscode/
 
-notes/
-learn/
+# Disaster Recovery: offline downloads (k3s, images), too big for git
 offline/
-test/
-.vagrant/

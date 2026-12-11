@@ -1,0 +1,54 @@
+---
+# v2 Step 10 - prepare the disaster drill on the PRIMARY (Site A)
+#   - table appdb.hb : one row rewritten every second with the current UTC time
+#   - service hagate-heartbeat : does the rewriting; it dies with Site A
+# After the disaster, the time found on B = last change B received  ->  RPA = power-off time - that time
+#
+# Start:  ansible-playbook -i ansible/inventory.ini ansible/drill.yml
+# Stop:   ansible-playbook -i ansible/inventory.ini ansible/drill.yml -e heartbeat=stopped
+- name: Disaster drill - heartbeat on the primary
+  hosts: db
+  become: true
+  vars:
+    heartbeat: started            # or: stopped
+  tasks:
+    - name: Only on the primary (Site A)
+      ansible.builtin.assert:
+        that: mysql_role == 'primary'
+        fail_msg: "drill.yml runs on the primary only (this host is {{ mysql_role }})"
+
+    - name: Heartbeat table (replicates to B)
+      ansible.builtin.command:
+        cmd: mysql -e "CREATE TABLE IF NOT EXISTS {{ db_name }}.hb (id INT PRIMARY KEY, ts DATETIME(3))"
+      changed_when: false
+
+    - name: Heartbeat service (writes UTC time every second)
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/hagate-heartbeat.service
+        mode: "0644"
+        content: |
+          # Managed by Ansible (drill.yml, v2 Step 10)
+          [Unit]
+          Description=HAGate DR drill heartbeat (RPA measurement)
+          After=mysql.service
+
+          [Service]
+          ExecStart=/bin/bash -c 'while true; do mysql -e "REPLACE INTO {{ db_name }}.hb VALUES (1, UTC_TIMESTAMP(3))"; sleep 1; done'
+          Restart=always
+
+    - name: Heartbeat {{ heartbeat }} (not enabled at boot)
+      ansible.builtin.systemd_service:
+        name: hagate-heartbeat
+        state: "{{ heartbeat }}"
+        enabled: false
+        daemon_reload: true
+      ignore_errors: "{{ ansible_check_mode }}"   # dry run: the unit file is not really written
+
+    - name: Last heartbeat on this site
+      ansible.builtin.command: mysql -N -e "SELECT ts FROM {{ db_name }}.hb"
+      register: hb
+      changed_when: false
+
+    - name: Result
+      ansible.builtin.debug:
+        msg: "heartbeat {{ heartbeat }} - last value: {{ hb.stdout | default('none yet') }}"

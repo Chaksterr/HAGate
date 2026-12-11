@@ -1,0 +1,9 @@
+#!/bin/bash
+# Managed by Ansible (role backup, v2 Step 8)
+# Hourly backup of {{ db_name }}, kept {{ backup_keep_days }} days here, copied to the other site (3-2-1)
+set -e
+mkdir -p {{ backup_local_dir }}
+F={{ backup_local_dir }}/{{ db_name }}-$(date +%F-%H%M).sql.gz
+mysqldump --single-transaction --set-gtid-purged=OFF {{ db_name }} | gzip > "$F"
+find {{ backup_local_dir }} -name '*.gz' -mtime +{{ backup_keep_days }} -delete
+rsync -a {{ backup_local_dir }}/ {{ backup_user }}@{{ backup_peer }}:{{ backup_remote_dir }}/

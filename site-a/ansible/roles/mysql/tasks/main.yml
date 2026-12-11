@@ -28,6 +28,13 @@
     state: started
     enabled: true
 
+# v2 Step 7: once a replica follows the primary it is read-only, so the SQL below
+# (which writes) is skipped there; its data then comes from the primary.
+- name: Is this server already a replica?
+  ansible.builtin.stat:
+    path: /var/lib/hagate-replica-done
+  register: is_replica
+
 - name: Database, user (only from the web server) and sample data
   ansible.builtin.command:
     cmd: mysql
@@ -35,6 +42,14 @@
       CREATE DATABASE IF NOT EXISTS {{ db_name }};
       CREATE USER IF NOT EXISTS '{{ db_user }}'@'{{ web_ip }}' IDENTIFIED BY '{{ db_pass }}';
       GRANT ALL PRIVILEGES ON {{ db_name }}.* TO '{{ db_user }}'@'{{ web_ip }}';
+      -- v2: web pods on the k3s worker reach MySQL with the worker's node IP
+      CREATE USER IF NOT EXISTS '{{ db_user }}'@'{{ k3s_agent_ip }}' IDENTIFIED BY '{{ db_pass }}';
+      GRANT ALL PRIVILEGES ON {{ db_name }}.* TO '{{ db_user }}'@'{{ k3s_agent_ip }}';
+      -- v2: read-only user for mysqld-exporter (Prometheus), from both k3s nodes
+      CREATE USER IF NOT EXISTS 'exporter'@'{{ web_ip }}' IDENTIFIED BY 'exporter123' WITH MAX_USER_CONNECTIONS 3;
+      CREATE USER IF NOT EXISTS 'exporter'@'{{ k3s_agent_ip }}' IDENTIFIED BY 'exporter123' WITH MAX_USER_CONNECTIONS 3;
+      GRANT PROCESS, REPLICATION CLIENT, SELECT ON *.* TO 'exporter'@'{{ web_ip }}';
+      GRANT PROCESS, REPLICATION CLIENT, SELECT ON *.* TO 'exporter'@'{{ k3s_agent_ip }}';
       FLUSH PRIVILEGES;
       CREATE TABLE IF NOT EXISTS {{ db_name }}.employees (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -47,3 +62,12 @@
         WHERE NOT EXISTS (SELECT 1 FROM {{ db_name }}.employees);
   changed_when: false
   no_log: true
+  when: not is_replica.stat.exists
+
+# v2 Step 7: replication (primary on Site A, replica on Site B)
+- name: Replication
+  ansible.builtin.include_tasks:
+    file: replication.yml
+    apply:
+      tags: [mysql, replication]     # so the tasks inside also run with TAGS=mysql
+  tags: [mysql, replication]

@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker>
+    <marker id="ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0891b2"/></marker>
+  </defs>
+  <rect width="1000" height="470" fill="#ffffff"/>
+  <text x="500" y="34" text-anchor="middle" font-size="22" font-weight="700" fill="#0f172a">The full life cycle: failover, rebuild, failback</text>
+
+  <!-- stage headers -->
+  <g font-size="15" font-weight="700" text-anchor="middle">
+    <text x="125" y="72" fill="#15803d">1. NORMAL</text>
+    <text x="375" y="72" fill="#b91c1c">2. DISASTER + FAILOVER</text>
+    <text x="625" y="72" fill="#c2410c">3. REBUILD A</text>
+    <text x="875" y="72" fill="#1d4ed8">4. FAILBACK</text>
+  </g>
+  <g stroke="#334155" stroke-width="2.5" marker-end="url(#ad)">
+    <line x1="230" y1="215" x2="265" y2="215"/><line x1="480" y1="215" x2="515" y2="215"/><line x1="730" y1="215" x2="765" y2="215"/>
+  </g>
+
+  <!-- stage 1 -->
+  <rect x="30" y="90" width="190" height="80" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+  <text x="125" y="115" text-anchor="middle" font-size="13" font-weight="700" fill="#14532d">SITE A: PRIMARY</text>
+  <text x="125" y="135" text-anchor="middle" font-size="12" fill="#14532d">users are here</text>
+  <text x="125" y="152" text-anchor="middle" font-size="12" fill="#14532d">DNS points to A</text>
+  <line x1="125" y1="172" x2="125" y2="253" stroke="#0891b2" stroke-width="2.5" marker-end="url(#ac)"/>
+  <text x="132" y="217" font-size="11" fill="#0e7490">replication</text>
+  <rect x="30" y="258" width="190" height="70" rx="8" fill="#f1f5f9" stroke="#94a3b8" stroke-width="2"/>
+  <text x="125" y="285" text-anchor="middle" font-size="13" font-weight="700" fill="#334155">SITE B: REPLICA</text>
+  <text x="125" y="305" text-anchor="middle" font-size="12" fill="#334155">read_only, waiting</text>
+
+  <!-- stage 2 -->
+  <rect x="280" y="90" width="190" height="80" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>
+  <text x="375" y="120" text-anchor="middle" font-size="13" font-weight="700" fill="#7f1d1d">SITE A: DOWN</text>
+  <text x="375" y="142" text-anchor="middle" font-size="12" fill="#7f1d1d">fire, power, ransomware</text>
+  <line x1="375" y1="172" x2="375" y2="253" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="5 4"/>
+  <text x="382" y="217" font-size="11" fill="#94a3b8">no link</text>
+  <rect x="280" y="258" width="190" height="70" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+  <text x="375" y="280" text-anchor="middle" font-size="13" font-weight="700" fill="#14532d">SITE B: PROMOTED</text>
+  <text x="375" y="298" text-anchor="middle" font-size="12" fill="#14532d">now PRIMARY</text>
+  <text x="375" y="315" text-anchor="middle" font-size="12" fill="#14532d">DNS points to B</text>
+
+  <!-- stage 3 -->
+  <rect x="530" y="90" width="190" height="80" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="2"/>
+  <text x="625" y="113" text-anchor="middle" font-size="13" font-weight="700" fill="#7c2d12">SITE A: REBUILT</text>
+  <text x="625" y="133" text-anchor="middle" font-size="12" fill="#7c2d12">by Ansible, then made</text>
+  <text x="625" y="150" text-anchor="middle" font-size="12" fill="#7c2d12">a REPLICA of B</text>
+  <line x1="625" y1="256" x2="625" y2="175" stroke="#0891b2" stroke-width="2.5" marker-end="url(#ac)"/>
+  <text x="632" y="210" font-size="11" fill="#0e7490">catch-up</text>
+  <text x="632" y="224" font-size="11" fill="#0e7490">replication</text>
+  <rect x="530" y="258" width="190" height="70" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+  <text x="625" y="285" text-anchor="middle" font-size="13" font-weight="700" fill="#14532d">SITE B: PRIMARY</text>
+  <text x="625" y="305" text-anchor="middle" font-size="12" fill="#14532d">still serving users</text>
+
+  <!-- stage 4 -->
+  <rect x="780" y="90" width="190" height="80" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+  <text x="875" y="115" text-anchor="middle" font-size="13" font-weight="700" fill="#14532d">SITE A: PRIMARY</text>
+  <text x="875" y="135" text-anchor="middle" font-size="12" fill="#14532d">users are back here</text>
+  <text x="875" y="152" text-anchor="middle" font-size="12" fill="#14532d">DNS points to A</text>
+  <line x1="875" y1="172" x2="875" y2="253" stroke="#0891b2" stroke-width="2.5" marker-end="url(#ac)"/>
+  <text x="882" y="217" font-size="11" fill="#0e7490">replication</text>
+  <rect x="780" y="258" width="190" height="70" rx="8" fill="#f1f5f9" stroke="#94a3b8" stroke-width="2"/>
+  <text x="875" y="285" text-anchor="middle" font-size="13" font-weight="700" fill="#334155">SITE B: REPLICA</text>
+  <text x="875" y="305" text-anchor="middle" font-size="12" fill="#334155">back to standby</text>
+
+  <!-- explanations -->
+  <g font-size="12" fill="#334155">
+    <text x="30" y="360">Everything is healthy.</text>
+    <text x="30" y="377">B copies every write of A.</text>
+    <text x="280" y="360" font-weight="700" fill="#b91c1c">FAILOVER (unplanned)</text>
+    <text x="280" y="377">Someone decides "disaster",</text>
+    <text x="280" y="394">promotes B, changes DNS.</text>
+    <text x="280" y="411">Data loss = replication lag.</text>
+    <text x="530" y="360" font-weight="700" fill="#c2410c">The step people forget</text>
+    <text x="530" y="377">A must receive everything</text>
+    <text x="530" y="394">written on B during the</text>
+    <text x="530" y="411">disaster before it can lead.</text>
+    <text x="780" y="360" font-weight="700" fill="#1d4ed8">FAILBACK = planned</text>
+    <text x="780" y="377">SWITCHOVER: stop writes,</text>
+    <text x="780" y="394">wait for lag = 0, swap roles.</text>
+    <text x="780" y="411">Zero data loss.</text>
+  </g>
+  <rect x="30" y="428" width="940" height="32" rx="8" fill="#f1f5f9"/>
+  <text x="500" y="449" text-anchor="middle" font-size="13" fill="#0f172a">Failback is often harder than failover: it needs the data copied back, a maintenance window, and another DNS change.</text>
+</svg>

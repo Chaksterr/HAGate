@@ -1,0 +1,93 @@
+---
+# v2 Step 10 - FAILOVER: promote the REPLICA (Site B) to primary
+# Runbook steps done here: CONFIRM (A unreachable) -> DRAIN -> PROMOTE -> RECORD (RPA)
+# Steps that stay human on purpose: DETECT (Prometheus alert), DECIDE + FENCE (keep A off), DNS (OPNsense B)
+#
+# Run on Site B, only after "A is off and stays off":
+#   ansible-playbook -i ansible/inventory.ini ansible/failover.yml
+- name: Failover - promote this replica to primary
+  hosts: db
+  become: true
+  gather_facts: false
+
+  vars_prompt:
+    - name: confirm
+      prompt: "Site A confirmed DOWN and FENCED (kept off)? Type YES to promote this server"
+      private: false
+
+  tasks:
+    - name: Only a replica can be promoted
+      ansible.builtin.assert:
+        that: mysql_role == 'replica'
+        fail_msg: "failover.yml runs on the replica only (this host is {{ mysql_role }})"
+
+    - name: Human decision (no automatic promotion -> no split-brain)
+      ansible.builtin.assert:
+        that: confirm == 'YES'
+        fail_msg: "Not confirmed: nothing was changed."
+
+    - name: Start time (UTC)
+      ansible.builtin.command: date -u +%T.%3N
+      register: t_start
+      changed_when: false
+
+    # ---------- CONFIRM ----------
+    - name: CONFIRM - the old primary must NOT answer on 3306
+      ansible.builtin.shell: timeout 5 bash -c '</dev/tcp/{{ peer_db_ip }}/3306'
+      args:
+        executable: /bin/bash
+      register: old_primary
+      changed_when: false
+      failed_when: false
+
+    - name: Stop if the old primary is alive (fence it first)
+      ansible.builtin.assert:
+        that: old_primary.rc != 0
+        fail_msg: "{{ peer_db_ip }}:3306 still answers: Site A is NOT down/fenced. Promotion cancelled."
+
+    # ---------- DRAIN ----------
+    - name: DRAIN - wait until everything received from A is applied
+      ansible.builtin.shell: mysql -e 'SHOW REPLICA STATUS\G' | grep Replica_SQL_Running_State
+      register: sql_state
+      until: "'read all relay log' in sql_state.stdout"
+      retries: 30
+      delay: 2
+      changed_when: false
+
+    # ---------- PROMOTE ----------
+    - name: PROMOTE - stop copying A, forget A, accept writes (PERSIST = survives a restart)
+      ansible.builtin.command:
+        cmd: mysql
+        stdin: |
+          STOP REPLICA;
+          RESET REPLICA ALL;
+          SET PERSIST super_read_only = OFF;
+          SET PERSIST read_only = OFF;
+
+    - name: Check - this server is writable now
+      ansible.builtin.command: mysql -N -e "SELECT @@read_only, @@super_read_only"
+      register: ro
+      changed_when: false
+      failed_when: ro.stdout.split() != ['0', '0']
+
+    - name: Promoted time (UTC)
+      ansible.builtin.command: date -u +%T.%3N
+      register: t_promoted
+      changed_when: false
+
+    # ---------- RECORD ----------
+    - name: RECORD - last heartbeat received from A (for the RPA)
+      ansible.builtin.command: mysql -N -e "SELECT ts FROM {{ db_name }}.hb"
+      register: hb
+      changed_when: false
+      failed_when: false
+
+    - name: Result - write these in the timing sheet
+      ansible.builtin.debug:
+        msg:
+          - "Started (UTC):              {{ t_start.stdout }}"
+          - "Promoted, T3 (UTC):         {{ t_promoted.stdout }}"
+          - "Last heartbeat from A:      {{ hb.stdout | default('no hb table') }}"
+          - "RPA = T0 (power-off) - last heartbeat"
+          - "NEXT (human): OPNsense B -> Unbound -> Overrides -> www.hagate.lab = 192.168.1.50 -> Apply  (T4)"
+          - "Do NOT run the mysql role here until failback (it still says mysql_role: replica)."
