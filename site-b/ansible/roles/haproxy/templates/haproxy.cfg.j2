@@ -7,8 +7,8 @@ global
 
 defaults
     log global
-    mode http
-    option httplog
+    mode tcp
+    option tcplog
     timeout connect 5s
     timeout client 30s
     timeout server 30s
@@ -18,6 +18,8 @@ frontend http_in
     default_backend web_servers
 
 backend web_servers
-    balance roundrobin
-    option httpchk GET /
-    server web1 {{ web_ip }}:80 check
+    mode tcp
+    balance source
+    option tcp-check
+    server k3s-server {{ k3s_server_ip }}:{{ k3s_nodeport_http }} check
+    server k3s-agent {{ k3s_agent_ip }}:{{ k3s_nodeport_http }} check

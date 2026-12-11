@@ -1,0 +1,6 @@
+---
+app_namespace: app
+app_secret_name: hagate-web
+app_deployment_name: hagate-web
+app_image: hagate-web:1.0
+app_replicas: 2

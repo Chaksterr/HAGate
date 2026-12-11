@@ -147,6 +147,8 @@ ansible-galaxy collection install community.mysql
 vagrant --version && VBoxManage --version && ansible --version
 ```
 
+VirtualBox 7.x, Vagrant 2.4+, Ansible, OPNsense `dvd` amd64 ISO (26.7).
+
 ---
 
 ## 6. Build a site, step by step
@@ -307,7 +309,11 @@ Prometheus probes the website. The alert **`SiteDown`** fires when the probe fai
 | B1 | `10.0.2.8 → 10.15.15.8` | TCP 22 | Backup copy (rsync) |
 | B4 | `10.0.2.8 → 10.15.15.8` | TCP 3306 | Failback only: A copies from B |
 
----
+| Item | Site A | Site B |
+|---|---|---|
+| WAN IP | `192.168.1.11` (or fixed one) | `192.168.1.___` |
+| LAN | `10.0.2.0/24` | must be `10.15.15.0/24` |
+| PSK | `ipsec123`, identical both sides | |
 
 ## 9. Failover drill (Site A is lost)
 

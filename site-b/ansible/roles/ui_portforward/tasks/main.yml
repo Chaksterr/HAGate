@@ -1,0 +1,24 @@
+---
+- name: Install the UI port-forward script
+  ansible.builtin.copy:
+    src: hagate-ui-portforward.sh
+    dest: /usr/local/bin/hagate-ui-portforward.sh
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the UI port-forward systemd unit
+  ansible.builtin.template:
+    src: hagate-ui-portforward.service.j2
+    dest: /etc/systemd/system/hagate-ui-portforward.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart UI port-forward
+
+- name: Enable and start the UI port-forward service
+  ansible.builtin.systemd:
+    name: hagate-ui-portforward
+    enabled: true
+    state: started
+    daemon_reload: true

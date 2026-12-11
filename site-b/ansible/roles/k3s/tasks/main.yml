@@ -1,0 +1,6 @@
+---
+- name: Require an explicit role entry point
+  ansible.builtin.fail:
+    msg: >-
+      Call this role with tasks_from: server (on k3s_server) or
+      tasks_from: agent (on k3s_agent).

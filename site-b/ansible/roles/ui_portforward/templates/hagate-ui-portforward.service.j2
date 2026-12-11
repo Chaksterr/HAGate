@@ -1,0 +1,16 @@
+[Unit]
+Description=HAGate UI port-forward (app, Grafana, Prometheus)
+After=k3s.service
+Wants=k3s.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/hagate-ui-portforward.sh
+Restart=always
+RestartSec=5
+User=root
+Group=root
+
+[Install]
+WantedBy=multi-user.target

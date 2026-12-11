@@ -1,0 +1,49 @@
+---
+# Join the worker. The join token is read from the server over SSH (delegated),
+# never stored in the repo.
+- name: Check whether k3s is already installed
+  ansible.builtin.stat:
+    path: /usr/local/bin/k3s
+  register: k3s_agent_bin
+
+- name: Read the join token from the server
+  ansible.builtin.slurp:
+    src: /var/lib/rancher/k3s/server/node-token
+  delegate_to: "{{ groups['k3s_server'][0] }}"
+  register: k3s_token_raw
+  when: not k3s_agent_bin.stat.exists
+
+- name: Join the k3s agent to the cluster
+  ansible.builtin.shell: |
+    set -euo pipefail
+    curl -sfL https://get.k3s.io | \
+      K3S_URL=https://{{ k3s_server_ip }}:{{ k3s_api_port }} \
+      K3S_TOKEN='{{ k3s_token_raw.content | b64decode | trim }}' \
+      INSTALL_K3S_EXEC="agent --node-ip {{ k3s_agent_ip }} --flannel-iface {{ k3s_flannel_iface }}" \
+      sh -s -
+  args:
+    executable: /bin/bash
+  no_log: true
+  when: not k3s_agent_bin.stat.exists
+
+- name: Wait for the agent node to be Ready
+  ansible.builtin.command: >-
+    k3s kubectl wait --for=condition=Ready node/{{ inventory_hostname }} --timeout=180s
+  delegate_to: "{{ groups['k3s_server'][0] }}"
+  register: k3s_agent_ready
+  until: k3s_agent_ready.rc == 0
+  retries: 20
+  delay: 5
+  changed_when: false
+
+# The server is tainted, so the Helm install jobs for the bundled addons can
+# only schedule once the agent exists. Verify Traefik after the join.
+- name: Wait for Traefik to expose the NodePorts
+  ansible.builtin.command: >-
+    k3s kubectl -n kube-system get svc traefik -o jsonpath={.spec.type}
+  delegate_to: "{{ groups['k3s_server'][0] }}"
+  register: traefik_type
+  until: traefik_type.stdout == "NodePort"
+  retries: 60
+  delay: 5
+  changed_when: false

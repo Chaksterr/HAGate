@@ -28,6 +28,13 @@
     state: started
     enabled: true
 
+# Step 7: once a replica follows the primary it is read-only, so the SQL below
+# (which writes) is skipped there; its data then comes from the primary.
+- name: Is this server already a replica?
+  ansible.builtin.stat:
+    path: /var/lib/hagate-replica-done
+  register: is_replica
+
 - name: Database, user (only from the web server) and sample data
   ansible.builtin.command:
     cmd: mysql
@@ -36,6 +43,18 @@
       CREATE USER IF NOT EXISTS '{{ db_user }}'@'{{ web_ip }}' IDENTIFIED BY '{{ db_pass }}';
       ALTER USER '{{ db_user }}'@'{{ web_ip }}' IDENTIFIED BY '{{ db_pass }}';
       GRANT ALL PRIVILEGES ON {{ db_name }}.* TO '{{ db_user }}'@'{{ web_ip }}';
+      CREATE USER IF NOT EXISTS '{{ db_user }}'@'{{ k3s_agent_ip }}' IDENTIFIED BY '{{ db_pass }}';
+      ALTER USER '{{ db_user }}'@'{{ k3s_agent_ip }}' IDENTIFIED BY '{{ db_pass }}';
+      GRANT ALL PRIVILEGES ON {{ db_name }}.* TO '{{ db_user }}'@'{{ k3s_agent_ip }}';
+      CREATE USER IF NOT EXISTS '{{ db_user }}'@'10.42.%' IDENTIFIED BY '{{ db_pass }}';
+      ALTER USER '{{ db_user }}'@'10.42.%' IDENTIFIED BY '{{ db_pass }}';
+      GRANT ALL PRIVILEGES ON {{ db_name }}.* TO '{{ db_user }}'@'10.42.%';
+      CREATE USER IF NOT EXISTS '{{ db_exporter_user }}'@'{{ k3s_agent_ip }}' IDENTIFIED BY '{{ db_exporter_pass }}';
+      ALTER USER '{{ db_exporter_user }}'@'{{ k3s_agent_ip }}' IDENTIFIED BY '{{ db_exporter_pass }}';
+      GRANT PROCESS, REPLICATION CLIENT, SELECT ON *.* TO '{{ db_exporter_user }}'@'{{ k3s_agent_ip }}';
+      CREATE USER IF NOT EXISTS '{{ db_exporter_user }}'@'10.42.%' IDENTIFIED BY '{{ db_exporter_pass }}';
+      ALTER USER '{{ db_exporter_user }}'@'10.42.%' IDENTIFIED BY '{{ db_exporter_pass }}';
+      GRANT PROCESS, REPLICATION CLIENT, SELECT ON *.* TO '{{ db_exporter_user }}'@'10.42.%';
       FLUSH PRIVILEGES;
       CREATE TABLE IF NOT EXISTS {{ db_name }}.employees (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -48,3 +67,12 @@
         WHERE NOT EXISTS (SELECT 1 FROM {{ db_name }}.employees);
   changed_when: false
   no_log: true
+  when: not is_replica.stat.exists
+
+# Step 7: replication (Site B = replica; Site A's primary setup is separate)
+- name: Replication
+  ansible.builtin.include_tasks:
+    file: replication.yml
+    apply:
+      tags: [mysql, replication]
+  tags: [mysql, replication]

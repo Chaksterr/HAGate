@@ -1,0 +1,63 @@
+---
+- name: Ensure the monitoring namespace exists
+  ansible.builtin.shell: |
+    set -euo pipefail
+    k3s kubectl create namespace {{ monitoring_namespace }} --dry-run=client -o yaml | k3s kubectl apply -f -
+  args:
+    executable: /bin/bash
+  register: monitoring_ns
+  changed_when: "'created' in monitoring_ns.stdout or 'configured' in monitoring_ns.stdout"
+
+- name: Render the monitoring manifests
+  ansible.builtin.template:
+    src: monitoring.yaml.j2
+    dest: /tmp/hagate-monitoring.yaml
+    mode: "0600"
+  no_log: true
+
+- name: Apply the monitoring manifests
+  ansible.builtin.command: k3s kubectl apply -f /tmp/hagate-monitoring.yaml
+  register: monitoring_apply
+  changed_when: monitoring_apply.stdout is search('configured|created')
+  no_log: true
+
+- name: Remove the rendered manifests
+  ansible.builtin.file:
+    path: /tmp/hagate-monitoring.yaml
+    state: absent
+
+- name: Restart Prometheus when its config or rules change
+  ansible.builtin.command: >-
+    k3s kubectl -n {{ monitoring_namespace }} rollout restart deployment/prometheus
+  when: monitoring_apply.changed
+  changed_when: true
+
+- name: Wait for Prometheus
+  ansible.builtin.command: >-
+    k3s kubectl -n {{ monitoring_namespace }} rollout status
+    deployment/prometheus --timeout=240s
+  changed_when: false
+
+- name: Wait for Grafana
+  ansible.builtin.command: >-
+    k3s kubectl -n {{ monitoring_namespace }} rollout status
+    deployment/grafana --timeout=240s
+  changed_when: false
+
+- name: Wait for blackbox-exporter
+  ansible.builtin.command: >-
+    k3s kubectl -n {{ monitoring_namespace }} rollout status
+    deployment/blackbox-exporter --timeout=120s
+  changed_when: false
+
+- name: Wait for mysqld-exporter
+  ansible.builtin.command: >-
+    k3s kubectl -n {{ monitoring_namespace }} rollout status
+    deployment/mysqld-exporter --timeout=120s
+  changed_when: false
+
+- name: Wait for node-exporter
+  ansible.builtin.command: >-
+    k3s kubectl -n {{ monitoring_namespace }} rollout status
+    daemonset/node-exporter --timeout=180s
+  changed_when: false

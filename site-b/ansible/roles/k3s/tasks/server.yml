@@ -1,0 +1,45 @@
+---
+# Install the control plane. The server carries CriticalAddonsOnly, disables
+# servicelb + metrics-server, and exposes Traefik on NodePort.
+- name: Check whether k3s is already installed
+  ansible.builtin.stat:
+    path: /usr/local/bin/k3s
+  register: k3s_server_bin
+
+- name: Install the k3s server
+  ansible.builtin.shell: |
+    set -euo pipefail
+    curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="server \
+      --node-ip {{ k3s_server_ip }} \
+      --flannel-iface {{ k3s_flannel_iface }} \
+      --node-taint {{ k3s_server_taint }} \
+      --disable {{ k3s_disable | join(' --disable ') }} \
+      --write-kubeconfig-mode {{ k3s_kubeconfig_mode }} \
+      --tls-san {{ vip }} \
+      --tls-san {{ app_host }}" sh -s -
+  args:
+    executable: /bin/bash
+  when: not k3s_server_bin.stat.exists
+
+- name: Wait for the server API to answer
+  ansible.builtin.command: k3s kubectl get --raw /readyz
+  register: k3s_api
+  until: k3s_api.rc == 0
+  retries: 60
+  delay: 5
+  changed_when: false
+
+- name: Wait for the server node to be Ready
+  ansible.builtin.command: >-
+    k3s kubectl wait --for=condition=Ready node/{{ inventory_hostname }} --timeout=180s
+  register: k3s_server_ready
+  until: k3s_server_ready.rc == 0
+  retries: 20
+  delay: 5
+  changed_when: false
+
+- name: Install the Traefik NodePort HelmChartConfig
+  ansible.builtin.template:
+    src: traefik-nodeport.yaml.j2
+    dest: /var/lib/rancher/k3s/server/manifests/traefik-nodeport.yaml
+    mode: "0644"

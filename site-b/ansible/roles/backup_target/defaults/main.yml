@@ -1,0 +1,6 @@
+---
+# Step 8: Site B is the off-site backup receiver for Site A's MySQL dumps.
+backup_user: backup
+backup_user_home: /var/backups
+backup_dir: /var/backups/from-site-a
+backup_restore_script: /usr/local/bin/hagate-restore-test.sh
