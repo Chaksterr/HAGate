@@ -1,0 +1,84 @@
+# HAGate v2 - the employee directory running in k3s (Site A)
+#
+# Deployment : keep 2 copies (pods) of the PHP page running, one per node if possible
+# Service    : one stable internal address in front of the 2 pods
+# Ingress    : Traefik (port 80 on every node) sends HTTP requests to the Service
+#
+# The page itself (index.php) is NOT in the image: it comes from the ConfigMap "web-page",
+# created from the Ansible template roles/web/templates/index.php.j2 (see STEPS.md, step 4).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: hagate
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: hagate
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      # spread the 2 pods over the 2 nodes (one per node when both are up)
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: web
+      containers:
+        - name: php
+          image: hagate-web:1.0          # imported with "k3s ctr images import"
+          imagePullPolicy: IfNotPresent  # never download: the VMs have no Internet
+          ports:
+            - containerPort: 80
+          volumeMounts:
+            - name: page
+              mountPath: /var/www/html
+          readinessProbe:                # "ready to receive traffic?"
+            httpGet: { path: /, port: 80 }
+            periodSeconds: 5
+          livenessProbe:                 # "still alive? if not, restart me"
+            httpGet: { path: /, port: 80 }
+            periodSeconds: 10
+      volumes:
+        - name: page
+          configMap:
+            name: web-page
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: hagate
+spec:
+  selector:
+    app: web
+  ports:
+    - port: 80
+      targetPort: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web
+  namespace: hagate
+spec:
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  number: 80

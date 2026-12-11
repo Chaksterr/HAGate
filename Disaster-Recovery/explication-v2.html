@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HAGate v2 expliqué</title>
+<meta name="claude:search" content="Guide pédagogique en chapitres qui explique l'architecture HAGate v2 : deux sites reliés par IPsec, avec HAProxy, Keepalived, k3s, MySQL répliqué, sauvegardes et bascule DNS. On y suit un schéma interactif (normal, panne, sinistre, retour), les notions de HA, DR, RPO et RTO, puis une feuille de route étape par étape avec exemples de configuration. Style cours technique sur fond sombre, avec diagrammes vectoriels.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un cours d'ingénieur, clair et patient, qui explique à un binôme avant l'oral.
+   IDEA: un cahier de procédures de salle de contrôle : schéma vivant en tête, puis chapitres numérotés par le texte.
+   PICTURE: le schéma v2 complet, interactif en 4 états (normal, panne HAProxy, perte du site A, retour).
+   COLOUR and TYPE: fond prune-noir, blanc ; rose = site A / chemin actif, lavande = site B, menthe = données répliquées. Inter Tight 300 + Inter.
+   LAYOUT: bande titre + schéma pleine largeur, barre de chapitres, chapitres en colonne de lecture avec figures larges. */
+:root{color-scheme:dark;--bg:#1a0f1f;--bg2:#24162b;--bg3:#2f1f38;--ink:#f6eff7;--mute:#c4b5cc;--a:#ff8fa3;--b:#b7a3d6;--d:#8fe0cc;--w:#ffd27a;--line:#4a3755}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;text-wrap:balance;line-height:1.08;margin:0}
+h1{font-weight:300;font-size:clamp(34px,5vw,52px);max-width:22ch}
+h2{font-weight:300;font-size:clamp(28px,3.6vw,40px);margin-bottom:14px}
+h3{font-weight:500;font-size:20px;margin:28px 0 8px}
+p,li{max-width:70ch}
+a{color:var(--a)}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.read{max-width:860px;margin:0 auto}
+.lede{color:var(--mute);font-size:18px;max-width:62ch;margin:14px 0 0}
+.top{background:var(--bg2);border-bottom:1px solid var(--line)}
+nav.scroll{position:relative;display:flex;gap:6px;padding:10px max(5vw,16px);background:var(--bg);border-bottom:1px solid var(--line);white-space:nowrap}
+nav.scroll a{flex:none;color:var(--mute);text-decoration:none;padding:8px 12px;border-radius:999px;font-size:14px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--bg3);color:var(--ink);outline:none}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+section{border-bottom:1px solid var(--line)}
+.num{color:var(--a);font-family:"Inter Tight";font-weight:500;font-size:15px;display:block;margin-bottom:6px}
+figure{margin:24px 0;background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:clamp(12px,2vw,22px)}
+figure svg{display:block;width:100%;height:auto;color:var(--ink)}
+figcaption{color:var(--mute);font-size:14.5px;margin-top:10px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 6px}
+.ctl button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg3);color:var(--ink);font:500 15px Inter,system-ui,sans-serif;cursor:pointer}
+.ctl button[aria-pressed=true]{background:var(--a);color:#2a0d16;border-color:var(--a)}
+.ctl button:focus-visible{outline:2px solid var(--d);outline-offset:2px}
+#say{min-height:3.2em;font-size:17px;max-width:80ch;margin:8px 0 0}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:600;font-size:13.5px}
+td:first-child{font-weight:600}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;margin:18px 0}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h3{margin-top:0}
+.card p{margin:6px 0 0;font-size:15px;color:var(--mute)}
+.note{border-left:3px solid var(--w);background:#2b1d22;padding:12px 16px;border-radius:0 10px 10px 0;margin:18px 0}
+.note b{color:var(--w)}
+.ex{border-left:3px solid var(--d);background:#18242a;padding:12px 16px;border-radius:0 10px 10px 0;margin:18px 0}
+.ex b{color:var(--d)}
+pre{position:relative;background:#120a16;border:1px solid var(--line);border-radius:10px;padding:14px 16px;font:13.5px/1.55 "JetBrains Mono",ui-monospace,monospace;color:#eadff0;margin:12px 0}
+pre button{position:absolute;top:8px;right:8px;min-height:32px;padding:0 10px;border-radius:7px;border:1px solid var(--line);background:var(--bg3);color:var(--mute);font:13px Inter,system-ui,sans-serif;cursor:pointer}
+code{font-family:"JetBrains Mono",monospace;font-size:.88em;background:#120a16;padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+pre code{background:none;padding:0}
+.chip{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px;margin-right:6px;white-space:nowrap}
+.cA{background:var(--a);color:#2a0d16}.cB{background:var(--b);color:#1d1230}.cAB{background:var(--d);color:#0f2a24}
+ol.steps{list-style:none;padding:0;margin:0;counter-reset:s}
+ol.steps>li{counter-increment:s;position:relative;max-width:none;background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:18px 20px 8px 64px;margin:16px 0}
+ol.steps>li::before{content:counter(s);position:absolute;left:18px;top:16px;width:32px;height:32px;border-radius:50%;background:var(--bg3);color:var(--a);font:500 17px/32px "Inter Tight";text-align:center}
+ol.steps h3{margin:0 0 6px}
+.steps dl{display:grid;grid-template-columns:9em 1fr;gap:4px 14px;margin:10px 0}
+.steps dt{color:var(--mute);font-size:14px}.steps dd{margin:0}
+.tl{list-style:none;padding:0;margin:16px 0}
+.tl li{display:grid;grid-template-columns:5.5em 1fr;gap:14px;padding:8px 0;border-bottom:1px solid var(--line);max-width:none}
+.tl time{font-family:"JetBrains Mono";color:var(--a);font-size:14px;white-space:nowrap}
+details{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:0 16px;margin:10px 0}
+details summary{cursor:pointer;padding:14px 0;font-weight:600;min-height:44px}
+details p{margin:0 0 14px;color:var(--mute)}
+.scroll{overflow-x:auto}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+#arch .v{display:none}
+#arch[data-s=n] .v.n,#arch[data-s=h] .v.h,#arch[data-s=d] .v.d,#arch[data-s=f] .v.f{display:inline}
+#arch .siteA{transition:opacity .5s}
+#arch[data-s=d] .siteA,#arch[data-s=d] .tun{opacity:.18}
+#arch .flow{stroke-dasharray:6 6;animation:run 1s linear infinite}
+@keyframes run{to{stroke-dashoffset:-12}}
+@media(prefers-reduced-motion:reduce){#arch .flow{animation:none}html{scroll-behavior:auto}#arch .siteA{transition:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-weight:400}.stack td:empty{display:none}
+ ol.steps>li{padding-left:18px;padding-top:58px}.steps dl{grid-template-columns:1fr}.tl li{grid-template-columns:1fr;gap:2px}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band top"><div class="wrap">
+<h1>HAGate v2 : passer de la haute disponibilité à la reprise après sinistre</h1>
+<p class="lede">Un cours en douze chapitres pour comprendre la nouvelle architecture que toi (site A) et ton binôme (site B) allez construire : chaque concept, chaque changement, dans l'ordre, avec des schémas et des exemples tirés de votre propre lab.</p>
+
+<div class="ctl" role="group" aria-label="État du schéma">
+ <button data-s="n" aria-pressed="true">1. Fonctionnement normal</button>
+ <button data-s="h" aria-pressed="false">2. Un HAProxy tombe</button>
+ <button data-s="d" aria-pressed="false">3. Le site A est perdu</button>
+ <button data-s="f" aria-pressed="false">4. Retour sur A</button>
+</div>
+<p id="say" aria-live="polite"></p>
+
+<figure style="margin-top:10px">
+<svg id="arch" data-s="n" viewBox="0 0 1000 650" role="img" aria-label="Architecture HAGate v2 : deux sites identiques reliés par IPsec, MySQL répliqué de A vers B, client redirigé vers B en cas de sinistre">
+<defs>
+ <marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c4b5cc"/></marker>
+ <marker id="mA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff8fa3"/></marker>
+ <marker id="mB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b7a3d6"/></marker>
+ <marker id="mD" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8fe0cc"/></marker>
+ <marker id="mG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c4b5cc"/></marker>
+</defs>
+<g font-family="Inter,sans-serif" font-size="13" text-anchor="middle">
+
+<!-- client -->
+<rect x="420" y="16" width="160" height="42" rx="10" fill="#2f1f38" stroke="#f6eff7"/>
+<text x="500" y="42" fill="#f6eff7" font-weight="600">Client</text>
+<path class="v n h f" d="M455 58 L268 122" stroke="#ff8fa3" stroke-width="2.5" fill="none" marker-end="url(#mA)"/>
+<text class="v n h f" x="330" y="80" fill="#ff8fa3">80/443</text>
+<path class="v n h f" d="M545 58 L732 122" stroke="#c4b5cc" stroke-width="1.5" stroke-dasharray="5 5" fill="none" marker-end="url(#mG)"/>
+<text class="v n h f" x="672" y="80" fill="#c4b5cc">secours (DNS)</text>
+<path class="v d" d="M545 58 L732 122" stroke="#b7a3d6" stroke-width="2.5" fill="none" marker-end="url(#mB)"/>
+<text class="v d" x="690" y="80" fill="#b7a3d6">DNS → 192.168.1.50</text>
+
+<!-- SITE A -->
+<g class="siteA">
+<rect x="30" y="92" width="440" height="488" rx="16" fill="#24162b" stroke="#ff8fa3" stroke-opacity=".5"/>
+<text x="52" y="114" text-anchor="start" fill="#ff8fa3" font-weight="600">Site A · production · 10.0.2.0/24</text>
+<rect x="140" y="124" width="220" height="48" rx="9" fill="#2f1f38" stroke="#f6eff7" stroke-opacity=".6"/>
+<text x="250" y="144" fill="#f6eff7" font-weight="600">OPNsense + DNS</text>
+<text x="250" y="162" fill="#c4b5cc" font-size="12">WAN 192.168.1.11</text>
+<path d="M220 172 L150 198" stroke="#f6eff7" stroke-opacity=".6" fill="none" marker-end="url(#m)"/>
+<path d="M280 172 L350 198" stroke="#f6eff7" stroke-opacity=".6" fill="none" marker-end="url(#m)"/>
+<rect x="60" y="200" width="170" height="40" rx="9" fill="#2f1f38" stroke="#ff8fa3"/>
+<text x="145" y="225" fill="#f6eff7">HAProxy 1 · MASTER</text>
+<rect x="270" y="200" width="170" height="40" rx="9" fill="#2f1f38" stroke="#ff8fa3" stroke-opacity=".5"/>
+<text x="355" y="225" fill="#f6eff7">HAProxy 2 · BACKUP</text>
+<text class="v n d f" x="250" y="260" fill="#ffd27a" font-size="12">VIP 10.0.2.100 sur HAProxy 1</text>
+<text class="v h" x="250" y="260" fill="#ffd27a" font-size="12" font-weight="600">VIP 10.0.2.100 → HAProxy 2</text>
+<g class="v h" stroke="#ffd27a" stroke-width="3"><line x1="70" y1="204" x2="220" y2="236"/><line x1="220" y1="204" x2="70" y2="236"/></g>
+<path d="M145 240 L145 270" stroke="#f6eff7" stroke-opacity=".6" fill="none" marker-end="url(#m)"/>
+<path d="M355 240 L355 270" stroke="#f6eff7" stroke-opacity=".6" fill="none" marker-end="url(#m)"/>
+<rect x="60" y="272" width="380" height="136" rx="12" fill="#2a1a33" stroke="#b7a3d6" stroke-opacity=".6"/>
+<text x="76" y="292" text-anchor="start" fill="#b7a3d6" font-size="12" font-weight="600">Cluster k3s</text>
+<rect x="76" y="302" width="165" height="36" rx="8" fill="#3a2848"/><text x="158" y="325" fill="#f6eff7">control plane</text>
+<rect x="259" y="302" width="165" height="36" rx="8" fill="#3a2848"/><text x="341" y="325" fill="#f6eff7">worker</text>
+<rect x="76" y="350" width="348" height="44" rx="8" fill="#3a2848"/><text x="250" y="377" fill="#f6eff7">Ingress + pods web + Prometheus/Grafana</text>
+<path d="M250 408 L250 438" stroke="#f6eff7" stroke-opacity=".6" fill="none" marker-end="url(#m)"/>
+<rect x="140" y="440" width="220" height="40" rx="9" fill="#2f1f38" stroke="#8fe0cc"/>
+<text class="v n h d" x="250" y="465" fill="#f6eff7">MySQL primaire · .8</text>
+<text class="v f" x="250" y="465" fill="#f6eff7">MySQL réplica (reconstruit)</text>
+<path d="M250 480 L250 510" stroke="#f6eff7" stroke-opacity=".6" fill="none" marker-end="url(#m)"/>
+<rect x="140" y="512" width="220" height="40" rx="9" fill="#2f1f38" stroke="#ffd27a" stroke-opacity=".7"/>
+<text x="250" y="537" fill="#f6eff7">Sauvegardes (RPO)</text>
+</g>
+<text class="v d" x="250" y="335" fill="#ffd27a" font-size="22" font-weight="600">SITE A PERDU</text>
+
+<!-- SITE B -->
+<rect x="530" y="92" width="440" height="488" rx="16" fill="#24162b" stroke="#b7a3d6" stroke-opacity=".5"/>
+<text x="552" y="114" text-anchor="start" fill="#b7a3d6" font-weight="600">Site B · secours · 10.15.15.0/24</text>
+<rect x="640" y="124" width="220" height="48" rx="9" fill="#2f1f38" stroke="#f6eff7" stroke-opacity=".6"/>
+<text x="750" y="144" fill="#f6eff7" font-weight="600">OPNsense + DNS</text>
+<text x="750" y="162" fill="#c4b5cc" font-size="12">WAN 192.168.1.50</text>
+<path d="M720 172 L650 198" stroke="#f6eff7" stroke-opacity=".6" fill="none" marker-end="url(#m)"/>
+<path d="M780 172 L850 198" stroke="#f6eff7" stroke-opacity=".6" fill="none" marker-end="url(#m)"/>
+<rect x="560" y="200" width="170" height="40" rx="9" fill="#2f1f38" stroke="#b7a3d6"/>
+<text x="645" y="225" fill="#f6eff7">HAProxy 1 · MASTER</text>
+<rect x="770" y="200" width="170" height="40" rx="9" fill="#2f1f38" stroke="#b7a3d6" stroke-opacity=".5"/>
+<text x="855" y="225" fill="#f6eff7">HAProxy 2 · BACKUP</text>
+<text x="750" y="260" fill="#ffd27a" font-size="12">VIP 10.15.15.100</text>
+<path d="M645 240 L645 270" stroke="#f6eff7" stroke-opacity=".6" fill="none" marker-end="url(#m)"/>
+<path d="M855 240 L855 270" stroke="#f6eff7" stroke-opacity=".6" fill="none" marker-end="url(#m)"/>
+<rect x="560" y="272" width="380" height="136" rx="12" fill="#2a1a33" stroke="#b7a3d6" stroke-opacity=".6"/>
+<text x="576" y="292" text-anchor="start" fill="#b7a3d6" font-size="12" font-weight="600">Cluster k3s</text>
+<rect x="576" y="302" width="165" height="36" rx="8" fill="#3a2848"/><text x="658" y="325" fill="#f6eff7">control plane</text>
+<rect x="759" y="302" width="165" height="36" rx="8" fill="#3a2848"/><text x="841" y="325" fill="#f6eff7">worker</text>
+<rect x="576" y="350" width="348" height="44" rx="8" fill="#3a2848"/><text x="750" y="377" fill="#f6eff7">Ingress + pods web + Prometheus/Grafana</text>
+<path d="M750 408 L750 438" stroke="#f6eff7" stroke-opacity=".6" fill="none" marker-end="url(#m)"/>
+<rect x="640" y="440" width="220" height="40" rx="9" fill="#2f1f38" stroke="#8fe0cc"/>
+<text class="v n h" x="750" y="465" fill="#f6eff7">MySQL réplica (lecture seule)</text>
+<text class="v d f" x="750" y="465" fill="#8fe0cc" font-weight="600">MySQL primaire (promu)</text>
+<path d="M750 480 L750 510" stroke="#f6eff7" stroke-opacity=".6" fill="none" marker-end="url(#m)"/>
+<rect x="640" y="512" width="220" height="40" rx="9" fill="#2f1f38" stroke="#ffd27a" stroke-opacity=".7"/>
+<text x="750" y="537" fill="#f6eff7">Sauvegardes + test de restauration</text>
+
+<!-- inter-site links -->
+<path class="tun" d="M362 148 L638 148" stroke="#b7a3d6" stroke-width="2.5" fill="none" marker-end="url(#mB)" marker-start="url(#mB)"/>
+<text class="tun" x="500" y="139" fill="#b7a3d6">tunnel IPsec</text>
+<path class="v n h flow" d="M362 460 L638 460" stroke="#8fe0cc" stroke-width="2.5" fill="none" marker-end="url(#mD)"/>
+<text class="v n h" x="500" y="450" fill="#8fe0cc">réplication async A → B</text>
+<path class="v f flow" d="M638 460 L362 460" stroke="#8fe0cc" stroke-width="2.5" fill="none" marker-end="url(#mD)"/>
+<text class="v f" x="500" y="450" fill="#8fe0cc">réplication B → A</text>
+<path class="v n h" d="M362 532 L638 532" stroke="#ffd27a" stroke-width="1.5" stroke-dasharray="4 5" fill="none" marker-end="url(#m)" style="color:#ffd27a"/>
+<text class="v n h" x="500" y="524" fill="#ffd27a" font-size="12">copie hors site</text>
+
+<!-- ansible -->
+<rect x="370" y="598" width="260" height="38" rx="10" fill="#3a1d2a" stroke="#ff8fa3" stroke-opacity=".7"/>
+<text x="500" y="622" fill="#f6eff7">Ansible · provisionne les deux sites</text>
+<path d="M380 606 L280 582" stroke="#ff8fa3" stroke-opacity=".6" stroke-dasharray="4 4" fill="none" marker-end="url(#mA)"/>
+<path d="M620 606 L720 582" stroke="#ff8fa3" stroke-opacity=".6" stroke-dasharray="4 4" fill="none" marker-end="url(#mA)"/>
+<text class="v f" x="250" y="600" fill="#ff8fa3" font-weight="600">reconstruit par Ansible</text>
+</g>
+</svg>
+<figcaption>Clique sur les quatre états au-dessus : le même schéma montre ce qui bouge quand une machine tombe (haute disponibilité) et quand un site entier disparaît (reprise après sinistre).</figcaption>
+</figure>
+</div></header>
+
+<nav class="scroll" aria-label="Chapitres">
+ <a href="#c1">1 · Le projet</a><a href="#c2">2 · Point de départ</a><a href="#c3">3 · Ce qui change</a><a href="#c4">4 · HA, DR, sauvegarde</a><a href="#c5">5 · RPO et RTO</a><a href="#c6">6 · Réplication</a><a href="#c7">7 · Bascule et split-brain</a><a href="#c8">8 · Qui fait quoi</a><a href="#c9">9 · Étape par étape</a><a href="#c10">10 · Scénario</a><a href="#c11">11 · Questions d'oral</a><a href="#c12">12 · Glossaire</a>
+</nav>
+
+<main>
+<section class="band" id="c1"><div class="read">
+<span class="num">Chapitre 1</span>
+<h2>Le projet en une phrase</h2>
+<p><b>Deux sites d'entreprise identiques, reliés par un tunnel chiffré : le site A sert les clients, le site B garde une copie à jour de tout et peut prendre le relais si A disparaît.</b></p>
+<p>Toute l'architecture découle de deux questions que le professeur va poser :</p>
+<div class="cards">
+ <div class="card"><h3>Combien de données perd-on ?</h3><p>Si le site A brûle à 10:31, quelle est la dernière commande qu'on retrouve sur B ? C'est le <b>RPO</b>.</p></div>
+ <div class="card"><h3>Combien de temps est-on coupé ?</h3><p>Entre l'incendie et le moment où un client peut de nouveau commander, combien de minutes ? C'est le <b>RTO</b>.</p></div>
+</div>
+<p>Chaque boîte du schéma sert à améliorer l'une de ces deux réponses. Garde cette grille de lecture pour tout le reste du cours.</p>
+</div></section>
+
+<section class="band" id="c2"><div class="read">
+<span class="num">Chapitre 2</span>
+<h2>Le point de départ : HAGate v1 protège contre la panne d'une machine</h2>
+<p>Ce que vous avez déjà construit et testé (parties 1 à 5 du README) :</p>
+<table class="stack">
+<thead><tr><th>Brique</th><th>Rôle</th><th>Site A</th><th>Site B</th></tr></thead>
+<tbody>
+<tr><td>OPNsense</td><td>Pare-feu, NAT 80/443 vers la VIP, extrémité IPsec</td><td>WAN 192.168.1.11 · LAN 10.0.2.1</td><td>WAN 192.168.1.50 · LAN 10.15.15.1</td></tr>
+<tr><td>HAProxy + Keepalived</td><td>Deux répartiteurs qui se partagent une IP virtuelle</td><td>.5 / .6 · VIP .100</td><td>.10 / .11 · VIP .100</td></tr>
+<tr><td>Apache + PHP</td><td>Une seule VM qui sert le site</td><td>10.0.2.7</td><td>10.15.15.7</td></tr>
+<tr><td>MySQL</td><td>Base <code>appdb</code>, seule, sans copie</td><td>10.0.2.8</td><td>10.15.15.8</td></tr>
+<tr><td>IPsec</td><td>Les deux LAN se parlent sans NAT</td><td colspan="2">IKEv2 / ESP, 10.0.2.0/24 ↔ 10.15.15.0/24</td></tr>
+</tbody></table>
+<p>C'est de la <b>haute disponibilité</b> : si le HAProxy MASTER meurt, Keepalived déplace la VIP sur le BACKUP en environ 3 secondes et le client ne remarque rien (état 2 du schéma).</p>
+<div class="note"><b>La limite de la v1.</b> Les deux HAProxy, l'unique Apache et l'unique MySQL sont dans la même salle. Une coupure de courant, un incendie ou un rançongiciel sur le site A les emporte tous en même temps. Et le site B, lui, a sa propre base qui ne contient pas les données de A : il ne peut pas reprendre le service. Il manque un plan pour la perte d'un <i>site entier</i>.</div>
+</div></section>
+
+<section class="band" id="c3"><div class="read">
+<span class="num">Chapitre 3</span>
+<h2>Ce qui change entre la v1 et la v2</h2>
+<p>Sept changements, et chacun a une raison précise. Les couches en couleur sont nouvelles ou transformées.</p>
+<figure>
+<svg viewBox="0 0 760 360" role="img" aria-label="Comparaison des couches v1 et v2 : OPNsense gagne le DNS, Apache devient un cluster k3s avec monitoring, MySQL devient répliqué, les sauvegardes apparaissent">
+<g font-family="Inter,sans-serif" font-size="13" text-anchor="middle" fill="#f6eff7">
+<text x="180" y="22" font-weight="600" fill="#c4b5cc">v1 · haute disponibilité</text>
+<text x="560" y="22" font-weight="600" fill="#ff8fa3">v2 · reprise après sinistre</text>
+<g fill="#2f1f38" stroke="#4a3755">
+ <rect x="40" y="40" width="280" height="44" rx="8"/><rect x="40" y="96" width="280" height="44" rx="8"/><rect x="40" y="152" width="280" height="44" rx="8"/><rect x="40" y="208" width="280" height="44" rx="8"/><rect x="40" y="264" width="280" height="44" rx="8" stroke-dasharray="4 4" fill="none"/>
+</g>
+<text x="180" y="67">OPNsense (pare-feu, NAT, IPsec)</text>
+<text x="180" y="123">HAProxy ×2 + Keepalived</text>
+<text x="180" y="179">Apache : 1 VM</text>
+<text x="180" y="235">MySQL seul, par site</text>
+<text x="180" y="291" fill="#c4b5cc">pas de sauvegarde, pas de monitoring</text>
+<rect x="420" y="40" width="280" height="44" rx="8" fill="#3a1d2a" stroke="#ff8fa3"/><text x="560" y="67">OPNsense + DNS (bascule)</text>
+<rect x="420" y="96" width="280" height="44" rx="8" fill="#2f1f38" stroke="#4a3755"/><text x="560" y="123">HAProxy ×2 + Keepalived (inchangé)</text>
+<rect x="420" y="152" width="280" height="44" rx="8" fill="#3a1d2a" stroke="#ff8fa3"/><text x="560" y="179">k3s : pods web + Prometheus/Grafana</text>
+<rect x="420" y="208" width="280" height="44" rx="8" fill="#18302b" stroke="#8fe0cc"/><text x="560" y="235">MySQL primaire A → réplica B</text>
+<rect x="420" y="264" width="280" height="44" rx="8" fill="#33291a" stroke="#ffd27a"/><text x="560" y="291">Sauvegardes + tests de restauration</text>
+<g stroke="#c4b5cc" stroke-opacity=".5"><path d="M324 62 L414 62" marker-end="url(#m2)"/><path d="M324 174 L414 174" marker-end="url(#m2)"/><path d="M324 230 L414 230" marker-end="url(#m2)"/><path d="M324 286 L414 286" marker-end="url(#m2)"/></g>
+<defs><marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c4b5cc"/></marker></defs>
+<rect x="40" y="322" width="660" height="28" rx="8" fill="#3a1d2a" stroke="#ff8fa3" stroke-opacity=".6"/>
+<text x="370" y="341">v2 : un seul projet Ansible qui construit les deux sites à l'identique</text>
+</g></svg>
+<figcaption>HAProxy et Keepalived ne bougent pas. Tout le reste gagne une capacité dont la v1 manquait : être copié, surveillé ou reconstruit ailleurs.</figcaption>
+</figure>
+<table class="stack">
+<thead><tr><th>Changement</th><th>Avant</th><th>Après</th><th>Pourquoi (RPO ou RTO)</th></tr></thead>
+<tbody>
+<tr><td>Rôle du site B</td><td>Un second site indépendant</td><td>Le site de secours de A</td><td>Il faut un endroit où repartir</td></tr>
+<tr><td>Couche web</td><td>1 VM Apache</td><td>Cluster k3s, pods web</td><td>Auto-réparation, même déploiement sur A et B : baisse le RTO</td></tr>
+<tr><td>Supervision</td><td>Aucune</td><td>Prometheus + Grafana</td><td>On ne répare pas ce qu'on n'a pas vu : baisse le temps de détection, donc le RTO</td></tr>
+<tr><td>Base de données</td><td>Une base par site, sans lien</td><td>Primaire A, réplica B via IPsec</td><td>B a les données de A à quelques secondes près : RPO de quelques secondes</td></tr>
+<tr><td>Sauvegardes</td><td>Aucune</td><td>Sur A, copiées et testées sur B</td><td>Protège contre l'effacement ou la corruption, que la réplication copierait aussi</td></tr>
+<tr><td>DNS</td><td>Non utilisé</td><td>Sur les deux OPNsense</td><td>Envoyer les clients vers B en changeant une seule entrée</td></tr>
+<tr><td>Ansible</td><td>Un dossier par site</td><td>Un projet pour les deux</td><td>Un site perdu se reconstruit par code en quelques minutes : RTO de reconstruction</td></tr>
+</tbody></table>
+</div></section>
+
+<section class="band" id="c4"><div class="read">
+<span class="num">Chapitre 4</span>
+<h2>Haute disponibilité, reprise après sinistre et sauvegarde ne protègent pas contre la même chose</h2>
+<p>C'est la distinction la plus importante du projet, et une question d'oral presque certaine.</p>
+<div class="cards">
+ <div class="card"><h3 style="color:var(--a)">Haute disponibilité (HA)</h3><p>Une <b>pièce</b> tombe, une autre prend le relais <b>automatiquement</b>, en secondes, <b>dans le même site</b>. Chez vous : Keepalived, et k3s qui relance un pod planté.</p></div>
+ <div class="card"><h3 style="color:var(--b)">Reprise après sinistre (DR, PRA)</h3><p>Le <b>site entier</b> est perdu. On repart sur un <b>autre site</b>, en minutes, souvent sur <b>décision humaine</b>. Chez vous : le site B, le réplica MySQL, la bascule DNS.</p></div>
+ <div class="card"><h3 style="color:var(--w)">Sauvegarde</h3><p>Les <b>données</b> sont abîmées (effacées, corrompues, chiffrées). On <b>revient dans le passé</b>. Chez vous : les dumps MySQL, copiés sur B et restaurés pour test.</p></div>
+</div>
+<div class="ex"><b>Exemple : trois incidents, trois remèdes.</b>
+<ul>
+<li>La VM <code>haproxy-master</code> plante. → <b>HA</b> : la VIP passe sur le BACKUP, rien à faire.</li>
+<li>Le site A n'a plus de courant pour la journée. → <b>DR</b> : promouvoir le réplica sur B, changer le DNS.</li>
+<li>Quelqu'un lance <code>DELETE FROM employees;</code> par erreur. → <b>Sauvegarde</b> : la réplication a déjà copié l'effacement sur B, seule la sauvegarde de la nuit ramène les lignes.</li>
+</ul></div>
+<h3>Pourquoi la DR n'est pas automatique</h3>
+<p>Basculer de site par erreur est dangereux : si A n'était que coupé du réseau quelques secondes, on se retrouve avec deux bases qui acceptent des écritures (le <i>split-brain</i>, chapitre 7). On préfère donc qu'un humain constate le sinistre, le <b>déclare</b>, puis suive une procédure écrite.</p>
+</div></section>
+
+<section class="band" id="c5"><div class="read">
+<span class="num">Chapitre 5</span>
+<h2>RPO regarde vers le passé, RTO regarde vers l'avenir</h2>
+<figure>
+<svg viewBox="0 0 760 230" role="img" aria-label="Frise : la dernière donnée copiée à 10:30:58, le sinistre à 10:31:00, le service rétabli à 10:46 ; le RPO est l'écart avant, le RTO l'écart après">
+<g font-family="Inter,sans-serif" font-size="13" text-anchor="middle">
+<line x1="30" y1="120" x2="730" y2="120" stroke="#c4b5cc" stroke-width="2"/>
+<rect x="230" y="100" width="70" height="40" fill="#ffd27a" fill-opacity=".25"/>
+<rect x="300" y="100" width="380" height="40" fill="#ff8fa3" fill-opacity=".18"/>
+<line x1="230" y1="84" x2="230" y2="150" stroke="#8fe0cc" stroke-width="2"/>
+<line x1="300" y1="70" x2="300" y2="150" stroke="#ff8fa3" stroke-width="3"/>
+<line x1="680" y1="84" x2="680" y2="150" stroke="#b7a3d6" stroke-width="2"/>
+<text x="230" y="74" fill="#8fe0cc">dernière écriture sur B</text>
+<text x="300" y="56" fill="#ff8fa3" font-weight="600">sinistre</text>
+<text x="680" y="74" fill="#b7a3d6">service rétabli sur B</text>
+<text x="230" y="170" fill="#8fe0cc" font-family="JetBrains Mono,monospace" font-size="12">10:30:58</text>
+<text x="300" y="186" fill="#ff8fa3" font-family="JetBrains Mono,monospace" font-size="12">10:31:00</text>
+<text x="680" y="170" fill="#b7a3d6" font-family="JetBrains Mono,monospace" font-size="12">10:46:00</text>
+<text x="265" y="214" fill="#ffd27a" font-weight="600">RPO : 2 s perdues</text>
+<text x="490" y="214" fill="#ff8fa3" font-weight="600">RTO : 15 min de coupure</text>
+<text x="110" y="112" fill="#c4b5cc" font-size="12">données en sécurité</text>
+</g></svg>
+<figcaption>Le sinistre est le point zéro. À gauche, ce qu'on perd (RPO) ; à droite, le temps pour revenir (RTO).</figcaption>
+</figure>
+<h3>RPO : Recovery Point Objective</h3>
+<p>La <b>quantité maximale de données, exprimée en temps</b>, que l'entreprise accepte de perdre. « RPO = 1 minute » veut dire : après un sinistre, on doit retrouver tout ce qui a été écrit jusqu'à une minute avant.</p>
+<p>Dans HAGate, deux mécanismes fixent le RPO, selon le type de sinistre :</p>
+<table class="stack">
+<thead><tr><th>Sinistre</th><th>Ce qui nous sauve</th><th>RPO obtenu</th></tr></thead>
+<tbody>
+<tr><td>Perte du site A</td><td>Réplica MySQL sur B</td><td>Le retard de réplication : 1 à 3 s en temps normal</td></tr>
+<tr><td>Effacement ou corruption de données</td><td>Dernière sauvegarde</td><td>L'intervalle entre deux sauvegardes : 1 h si sauvegarde horaire</td></tr>
+<tr><td>Tunnel IPsec coupé, puis perte de A</td><td>Réplica, mais figé au moment de la coupure</td><td>S'aggrave chaque seconde où le tunnel reste coupé</td></tr>
+</tbody></table>
+<h3>RTO : Recovery Time Objective</h3>
+<p>La <b>durée maximale de coupure</b> acceptée. On la décompose toujours, parce que chaque morceau se réduit avec un outil différent :</p>
+<table class="stack">
+<thead><tr><th>Morceau du RTO</th><th>Exemple</th><th>Ce qui le réduit</th></tr></thead>
+<tbody>
+<tr><td>Détection</td><td>30 s</td><td>Prometheus + alertes</td></tr>
+<tr><td>Décision (« c'est un sinistre »)</td><td>6 min</td><td>Une procédure écrite, des critères clairs</td></tr>
+<tr><td>Promotion du réplica</td><td>1 min</td><td>Script prêt, testé</td></tr>
+<tr><td>Bascule DNS</td><td>2 min + TTL</td><td>TTL court (60 s) sur l'entrée du site</td></tr>
+<tr><td>Vérification</td><td>2 min</td><td>Tests automatiques (curl, requête SQL)</td></tr>
+</tbody></table>
+<div class="note"><b>Objectif et réel.</b> RPO et RTO sont des <i>objectifs</i> fixés avant le sinistre. Ce que vous mesurez pendant l'exercice s'appelle RPA et RTA (Recovery Point / Time <i>Actual</i>). Le projet est réussi si RPA ≤ RPO et RTA ≤ RTO.</div>
+</div></section>
+
+<section class="band" id="c6"><div class="read">
+<span class="num">Chapitre 6</span>
+<h2>La réplication MySQL copie chaque écriture de A vers B, avec un léger retard</h2>
+<p>MySQL écrit chaque modification dans un journal, le <b>binlog</b>. Le réplica sur B se connecte au primaire sur A à travers le tunnel, lit ce journal et rejoue les mêmes modifications chez lui.</p>
+<figure>
+<svg viewBox="0 0 760 300" role="img" aria-label="Séquence de réplication asynchrone : l'application écrit sur A, A confirme tout de suite, puis envoie l'écriture à B ; la fenêtre entre les deux est la perte possible">
+<g font-family="Inter,sans-serif" font-size="13" text-anchor="middle">
+<text x="110" y="26" fill="#f6eff7" font-weight="600">Pod web</text>
+<text x="380" y="26" fill="#ff8fa3" font-weight="600">MySQL primaire A</text>
+<text x="650" y="26" fill="#b7a3d6" font-weight="600">MySQL réplica B</text>
+<g stroke="#4a3755" stroke-width="2"><line x1="110" y1="38" x2="110" y2="290"/><line x1="380" y1="38" x2="380" y2="290"/><line x1="650" y1="38" x2="650" y2="290"/></g>
+<defs><marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#f6eff7"/></marker></defs>
+<path d="M112 70 L376 70" stroke="#f6eff7" stroke-width="2" marker-end="url(#m3)"/><text x="245" y="62" fill="#f6eff7">INSERT commande n°42</text>
+<path d="M378 110 L114 110" stroke="#f6eff7" stroke-width="2" marker-end="url(#m3)"/><text x="245" y="102" fill="#f6eff7">OK (écrit dans le binlog)</text>
+<rect x="382" y="114" width="266" height="70" fill="#ffd27a" fill-opacity=".14"/>
+<text x="515" y="146" fill="#ffd27a">fenêtre de perte</text>
+<text x="515" y="164" fill="#ffd27a" font-size="12">si A meurt ici, n°42 est perdue</text>
+<path d="M382 190 L646 190" stroke="#8fe0cc" stroke-width="2.5" marker-end="url(#mD)"/><text x="515" y="210" fill="#8fe0cc">binlog via IPsec (TCP 3306)</text>
+<rect x="580" y="232" width="140" height="30" rx="6" fill="#18302b"/><text x="650" y="252" fill="#8fe0cc">n°42 rejouée</text>
+</g></svg>
+<figcaption>Asynchrone : A répond au client avant que B ait reçu la donnée. C'est rapide, mais la durée de la zone jaune est exactement votre RPO en cas de perte de site.</figcaption>
+</figure>
+<table class="stack">
+<thead><tr><th></th><th>Asynchrone (votre choix)</th><th>Synchrone</th></tr></thead>
+<tbody>
+<tr><td>A attend B ?</td><td>Non</td><td>Oui, avant de confirmer</td></tr>
+<tr><td>Perte possible</td><td>Quelques secondes</td><td>Zéro</td></tr>
+<tr><td>Si le tunnel ralentit</td><td>Le site reste rapide, le retard grandit</td><td>Chaque écriture ralentit, voire bloque</td></tr>
+<tr><td>Adapté à</td><td>Deux sites distants, liaison VPN</td><td>Deux machines très proches</td></tr>
+</tbody></table>
+<div class="note"><b>La réplication n'est pas une sauvegarde.</b> Un <code>DROP TABLE</code> sur A est rejoué sur B quelques millisecondes plus tard. On se retrouve avec deux bases vides. La réplication protège contre la perte du <i>site</i> ; seule une sauvegarde protège contre la perte des <i>données</i>.</div>
+<h3>GTID : le numéro d'ordre de chaque transaction</h3>
+<p>Avec <code>gtid_mode=ON</code>, chaque transaction reçoit un identifiant unique (par exemple <code>3e11fa47-…:1-1532</code>). Le réplica sait ainsi exactement lesquelles il a déjà appliquées. Avantage concret : au moment du retour sur A, l'ancien primaire reconstruit peut se raccrocher à B sans calculer de position dans un fichier.</p>
+</div></section>
+
+<section class="band" id="c7"><div class="read">
+<span class="num">Chapitre 7</span>
+<h2>Bascule, retour, et le danger du split-brain</h2>
+<div class="cards">
+ <div class="card"><h3>Failover (bascule)</h3><p>On passe de A à B parce que A est perdu. Non planifié, sous pression. États 3 du schéma.</p></div>
+ <div class="card"><h3>Failback (retour)</h3><p>Une fois A reconstruit, on revient de B vers A. Planifié, une nuit calme. État 4 du schéma.</p></div>
+ <div class="card"><h3>Switchover</h3><p>Bascule volontaire alors que tout marche, pour une maintenance ou un exercice. Sans perte de données.</p></div>
+</div>
+<h3>Le split-brain</h3>
+<figure>
+<svg viewBox="0 0 760 200" role="img" aria-label="Split-brain : le tunnel est coupé, A et B acceptent tous deux des écritures, les deux bases divergent">
+<g font-family="Inter,sans-serif" font-size="13" text-anchor="middle">
+<rect x="40" y="50" width="240" height="90" rx="12" fill="#2f1f38" stroke="#ff8fa3"/>
+<text x="160" y="84" fill="#f6eff7" font-weight="600">MySQL A · primaire</text>
+<text x="160" y="108" fill="#ff8fa3">commande n°43 = Alice</text>
+<rect x="480" y="50" width="240" height="90" rx="12" fill="#2f1f38" stroke="#b7a3d6"/>
+<text x="600" y="84" fill="#f6eff7" font-weight="600">MySQL B · promu par erreur</text>
+<text x="600" y="108" fill="#b7a3d6">commande n°43 = Bob</text>
+<line x1="280" y1="95" x2="480" y2="95" stroke="#c4b5cc" stroke-dasharray="6 6"/>
+<g stroke="#ffd27a" stroke-width="3"><line x1="365" y1="80" x2="395" y2="110"/><line x1="395" y1="80" x2="365" y2="110"/></g>
+<text x="380" y="70" fill="#ffd27a">tunnel coupé</text>
+<text x="380" y="180" fill="#ffd27a">deux vérités pour la même commande : impossible à fusionner proprement</text>
+</g></svg>
+<figcaption>Si B se croit seul alors que A vit encore, les deux acceptent des écritures et divergent.</figcaption>
+</figure>
+<p>Les protections, du plus simple au plus solide :</p>
+<ul>
+<li><b>Décision humaine</b> : on ne promeut B qu'après avoir vérifié que A est vraiment hors service (appel, console, Grafana).</li>
+<li><b>Fencing</b> (« mise à l'écart ») : avant de promouvoir B, on s'assure que A ne peut plus écrire : <code>SET GLOBAL super_read_only=ON</code> sur A s'il répond encore, ou on coupe la règle NAT 80/443 sur OPNsense A.</li>
+<li><b>Quorum</b> : avec un troisième témoin, la décision se prend à la majorité. C'est la solution des clusters automatiques ; elle sort du cadre de votre lab, mais il faut savoir la citer.</li>
+</ul>
+<p>Le même principe existe déjà dans votre v1 : si les deux HAProxy ne s'entendent plus en VRRP, ils prennent tous les deux la VIP. C'est pour ça que le README insiste sur le même <code>vrid</code> et le même mot de passe.</p>
+</div></section>
+
+<section class="band" id="c8"><div class="read">
+<span class="num">Chapitre 8</span>
+<h2>Qui fait quoi : deux sites symétriques, deux rôles différents</h2>
+<p>Les deux sites ont les mêmes briques, construites par les mêmes rôles Ansible. Ce qui diffère, c'est leur rôle au quotidien.</p>
+<table class="stack">
+<thead><tr><th>Sujet</th><th><span class="chip cA">Site A · toi</span></th><th><span class="chip cB">Site B · ton binôme</span></th></tr></thead>
+<tbody>
+<tr><td>Rôle</td><td>Production : reçoit les clients</td><td>Secours : prêt, mais en attente (warm standby)</td></tr>
+<tr><td>MySQL</td><td>Primaire, accepte les écritures, binlog activé</td><td>Réplica, <code>super_read_only=ON</code></td></tr>
+<tr><td>Pods web</td><td>Servent le trafic réel</td><td>Tournent, servent le trafic de test (lecture)</td></tr>
+<tr><td>Sauvegardes</td><td>Les produit (toutes les heures)</td><td>Les reçoit, et les restaure pour prouver qu'elles marchent</td></tr>
+<tr><td>Prometheus</td><td>Surveille son site</td><td>Surveille son site et <b>sonde aussi A</b> : c'est lui qui détecte la perte de A</td></tr>
+<tr><td>DNS</td><td colspan="2">Les deux résolvent <code>www.hagate.lab</code> ; le client a les deux serveurs DNS configurés</td></tr>
+</tbody></table>
+<div class="ex"><b>Exemple : pourquoi Prometheus doit aussi tourner sur B.</b> Si le seul Prometheus est sur A, il meurt avec A et personne n'est alerté. Un observateur doit se trouver <i>hors</i> de la zone qui tombe. C'est la même idée pour le DNS : si le seul DNS est sur A, la bascule devient impossible.</div>
+</div></section>
+
+<section class="band" id="c9"><div class="read">
+<span class="num">Chapitre 9</span>
+<h2>La feuille de route, étape par étape</h2>
+<p>Dans cet ordre, chaque étape s'appuie sur la précédente et se teste seule. Les adresses des nouveaux nœuds k3s (.9) sont une proposition : ajustez-les à votre plan d'adressage.</p>
+<ol class="steps">
+
+<li><h3>Unifier Ansible pour les deux sites</h3>
+<span class="chip cAB">Ensemble</span>
+<dl><dt>Pourquoi</dt><dd>Un site perdu doit pouvoir être reconstruit par code. Un seul jeu de rôles garantit que A et B sont identiques.</dd>
+<dt>Quoi</dt><dd>Un inventaire avec deux groupes <code>site_a</code> et <code>site_b</code>, un fichier de variables par site (vous l'avez déjà : <code>group_vars/all.yml</code> diffère seul).</dd></dl>
+<pre><code>inventory/
+  hosts.ini            # [site_a] ... [site_b] ...
+  group_vars/
+    site_a.yml         # lan_gw: 10.0.2.1, vip: 10.0.2.100, mysql_role: primary
+    site_b.yml         # lan_gw: 10.15.15.1, vip: 10.15.15.100, mysql_role: replica
+roles/  network  mysql  k3s  haproxy  keepalived  monitoring  backup</code></pre>
+<dl><dt>Test</dt><dd><code>ansible-playbook site.yml --limit site_b --check</code> ne change rien sur un site déjà à jour.</dd></dl>
+</li>
+
+<li><h3>Remplacer la VM Apache par un cluster k3s</h3>
+<span class="chip cA">A</span><span class="chip cB">B</span>
+<dl><dt>Pourquoi</dt><dd>k3s relance un pod planté tout seul et déploie la même application à l'identique sur les deux sites.</dd>
+<dt>Concepts</dt><dd>Le <b>control plane</b> est le cerveau (API, planificateur, base du cluster) ; le <b>worker</b> exécute les conteneurs ; un <b>pod</b> est un conteneur qui tourne.</dd></dl>
+<pre><code># control plane (ex-VM web, 10.0.2.7)
+curl -sfL https://get.k3s.io | sh -
+sudo cat /var/lib/rancher/k3s/server/node-token
+
+# worker (10.0.2.9)
+curl -sfL https://get.k3s.io | K3S_URL=https://10.0.2.7:6443 K3S_TOKEN=JETON sh -
+
+kubectl get nodes        # deux nœuds Ready</code></pre>
+</li>
+
+<li><h3>Déployer l'application et l'Ingress, puis rebrancher HAProxy</h3>
+<span class="chip cA">A</span><span class="chip cB">B</span>
+<dl><dt>Pourquoi</dt><dd>L'<b>Ingress</b> (Traefik, fourni avec k3s) est la porte HTTP du cluster : il écoute sur le port 80 de chaque nœud et envoie vers les pods. HAProxy vise donc les nœuds k3s au lieu d'Apache.</dd></dl>
+<pre><code># haproxy.cfg.j2 : le backend change
+backend k3s_ingress
+    balance roundrobin
+    option httpchk GET /
+    server cp     {{ k3s_cp_ip }}:80 check
+    server worker {{ k3s_worker_ip }}:80 check</code></pre>
+<p>La page PHP lit <code>DB_HOST</code> dans une variable d'environnement : <code>10.0.2.8</code> sur A, <code>10.15.15.8</code> sur B. Le même manifeste sert aux deux sites.</p>
+<div class="note"><b>Piège.</b> MySQL voit maintenant arriver les connexions depuis l'IP du nœud k3s, plus depuis .7 seulement. L'utilisateur <code>app</code> doit être autorisé depuis les deux nœuds (par exemple <code>'app'@'10.0.2.%'</code>), sinon : <i>Access denied</i>.</div>
+<dl><dt>Test</dt><dd><code>curl -I http://10.0.2.100</code> → 200, puis <code>kubectl delete pod -l app=web</code> : le pod revient seul.</dd></dl>
+</li>
+
+<li><h3>Installer Prometheus et Grafana</h3>
+<span class="chip cA">A</span><span class="chip cB">B</span>
+<dl><dt>Pourquoi</dt><dd>Réduire le temps de détection, et surveiller les deux indicateurs clés de la DR : l'âge de la dernière sauvegarde et le retard de réplication.</dd></dl>
+<pre><code># règles d'alerte (Prometheus)
+- alert: SiteAInjoignable            # sonde blackbox depuis B vers la VIP de A
+  expr: probe_success{job="site-a-web"} == 0
+  for: 30s
+- alert: RetardReplication          # mysqld_exporter sur le réplica B
+  expr: mysql_slave_status_seconds_behind_master &gt; 60
+  for: 2m
+- alert: SauvegardeTropVieille       # métrique écrite par le script de sauvegarde
+  expr: time() - backup_last_success_timestamp_seconds &gt; 3900
+</code></pre>
+</li>
+
+<li><h3>Ouvrir les nouveaux flux dans le tunnel IPsec</h3>
+<span class="chip cAB">Ensemble</span>
+<dl><dt>Pourquoi</dt><dd>Le tunnel existe déjà (partie 6) mais les règles n'autorisent qu'ICMP et le web. La réplication et les copies de sauvegarde ont besoin de leurs propres ports, et seulement d'eux.</dd></dl>
+<table class="stack">
+<thead><tr><th>Pare-feu</th><th>Source</th><th>Destination</th><th>Port</th><th>Usage</th></tr></thead>
+<tbody>
+<tr><td>OPNsense A, interface IPsec</td><td>10.15.15.8</td><td>10.0.2.8</td><td>TCP 3306</td><td>Le réplica lit le binlog</td></tr>
+<tr><td>OPNsense B, interface IPsec</td><td>10.0.2.8</td><td>10.15.15.8</td><td>TCP 22</td><td>Copie des sauvegardes (rsync)</td></tr>
+<tr><td>OPNsense A, interface IPsec</td><td>Nœuds k3s de B</td><td>10.0.2.100</td><td>TCP 80</td><td>Sonde Prometheus de B (déjà autorisé)</td></tr>
+</tbody></table>
+</li>
+
+<li><h3>Mettre en place la réplication MySQL A → B</h3>
+<span class="chip cAB">Ensemble</span>
+<dl><dt>Pourquoi</dt><dd>C'est le cœur de la DR : sans elle, B n'a pas les données de A.</dd></dl>
+<pre><code># A : /etc/mysql/mysql.conf.d/zz-lan.cnf
+[mysqld]
+bind-address             = 10.0.2.8
+server_id                = 1
+log_bin                  = mysql-bin
+binlog_format            = ROW
+gtid_mode                = ON
+enforce_gtid_consistency = ON
+
+# B : même fichier, avec
+bind-address = 10.15.15.8
+server_id    = 2
+read_only = ON
+super_read_only = ON          # + les 3 lignes log_bin / gtid identiques</code></pre>
+<pre><code>-- Sur A : un utilisateur dédié, autorisé seulement depuis B
+CREATE USER 'repl'@'10.15.15.8' IDENTIFIED BY 'MOT_DE_PASSE_REPL';
+GRANT REPLICATION SLAVE ON *.* TO 'repl'@'10.15.15.8';
+
+-- Copie initiale : sur A
+--   mysqldump --all-databases --single-transaction --set-gtid-purged=ON &gt; full.sql
+-- puis sur B (MySQL 8.0 ; en 8.4 : RESET BINARY LOGS AND GTIDS)
+RESET MASTER;
+SOURCE full.sql;
+CHANGE REPLICATION SOURCE TO
+  SOURCE_HOST='10.0.2.8', SOURCE_USER='repl', SOURCE_PASSWORD='MOT_DE_PASSE_REPL',
+  SOURCE_AUTO_POSITION=1, GET_SOURCE_PUBLIC_KEY=1;
+START REPLICA;
+SHOW REPLICA STATUS\G    -- Replica_IO_Running: Yes, Replica_SQL_Running: Yes</code></pre>
+<div class="ex"><b>Test.</b> Sur A : <code>INSERT INTO appdb.employees (name, job_title, email) VALUES ('Test Repli','QA','t@olive.lab');</code>. Une seconde plus tard sur B : <code>SELECT * FROM appdb.employees WHERE name='Test Repli';</code> renvoie la ligne. Et sur B, un <code>INSERT</code> doit échouer (lecture seule).</div>
+</li>
+
+<li><h3>Sauvegardes sur A, copie et test de restauration sur B</h3>
+<span class="chip cA">A produit</span><span class="chip cB">B restaure</span>
+<dl><dt>Pourquoi</dt><dd>La fréquence des sauvegardes est votre RPO face à une corruption. Le test de restauration prouve qu'elles sont utilisables et mesure le temps de restauration (une partie du RTO).</dd>
+<dt>Règle 3-2-1</dt><dd>3 copies, sur 2 supports, dont 1 hors site. Ici : la base vivante, le dump sur A, le dump copié sur B.</dd></dl>
+<pre><code># A : cron toutes les heures
+F=/backup/appdb-$(date +%F-%H%M).sql.gz
+mysqldump --single-transaction --all-databases --triggers --routines | gzip &gt; "$F" \
+  &amp;&amp; rsync -a "$F" backup@10.15.15.8:/backup/ \
+  &amp;&amp; echo "backup_last_success_timestamp_seconds $(date +%s)" \
+     &gt; /var/lib/node_exporter/textfile/backup.prom
+
+# B : chaque nuit, restauration dans une base jetable
+time (zcat "$(ls -t /backup/*.gz | head -1)" | mysql --init-command="SET SESSION sql_log_bin=0" -h 127.0.0.1 -P 3307)
+mysql -h 127.0.0.1 -P 3307 -e "SELECT COUNT(*) FROM appdb.employees"</code></pre>
+<p>La restauration se fait dans une instance de test séparée (ici sur le port 3307), jamais dans le réplica, pour ne pas casser la réplication.</p>
+</li>
+
+<li><h3>DNS sur les OPNsense et procédure de bascule</h3>
+<span class="chip cAB">Ensemble</span>
+<dl><dt>Pourquoi</dt><dd>Les clients trouvent le site par son nom. Changer une seule entrée DNS envoie tout le monde sur B.</dd>
+<dt>Quoi</dt><dd>Dans <b>Services → Unbound DNS → Overrides</b>, sur les deux pare-feux : <code>www.hagate.lab → 192.168.1.11</code>. Le client a les deux serveurs DNS. Le jour du sinistre, on change l'entrée sur B vers <code>192.168.1.50</code>.</dd></dl>
+<div class="note"><b>Le TTL.</b> Un client garde la réponse DNS en cache pendant le TTL. Un TTL d'une heure veut dire jusqu'à une heure de RTO en plus. Gardez une valeur courte (60 s) et, en lab, videz le cache du client : <code>resolvectl flush-caches</code>.</div>
+<p>La bascule tient en quatre commandes, à écrire dans le <b>PRA</b> (plan de reprise d'activité) :</p>
+<pre><code># 1. Vérifier que A est vraiment perdu (Grafana, ping, console)
+# 2. Promouvoir le réplica sur B
+mysql -e "STOP REPLICA; RESET REPLICA ALL; SET GLOBAL super_read_only=OFF; SET GLOBAL read_only=OFF;"
+# 3. DNS : www.hagate.lab -&gt; 192.168.1.50 sur OPNsense B
+# 4. Vérifier
+curl -I http://www.hagate.lab        # 200, servi par le site B</code></pre>
+</li>
+
+<li><h3>Exercice de sinistre : mesurer RTO et RPO</h3>
+<span class="chip cAB">Ensemble</span>
+<dl><dt>Pourquoi</dt><dd>Un plan jamais testé ne vaut rien. L'exercice donne les chiffres réels à mettre dans le rapport.</dd></dl>
+<pre><code># Sur A : une ligne « battement de cœur » par seconde
+while true; do mysql -e "REPLACE INTO appdb.hb VALUES (1, NOW(3))"; sleep 1; done
+
+# Depuis le PC : un relevé par seconde du code HTTP
+while true; do echo "$(date +%T) $(curl -s -o /dev/null -m 2 -w '%{http_code}' http://www.hagate.lab)"; sleep 1; done
+
+# Simuler le sinistre : éteindre brutalement toutes les VM de A
+VBoxManage controlvm sitea-opnsense poweroff   # idem pour les autres VM de A</code></pre>
+<p><b>RPO mesuré</b> = heure de la coupure − dernière valeur de <code>appdb.hb</code> sur B.<br><b>RTO mesuré</b> = premier 200 après la coupure − dernière réponse avant la coupure.</p>
+</li>
+
+<li><h3>Reconstruire A et revenir (failback)</h3>
+<span class="chip cA">A</span>
+<dl><dt>Pourquoi</dt><dd>B n'a pas vocation à rester la production. Le retour se fait sans perte, à un moment choisi.</dd></dl>
+<ol>
+<li>Recréer les VM de A et lancer <code>ansible-playbook site.yml --limit site_a</code>, avec <code>mysql_role: replica</code> pour A.</li>
+<li>A devient réplica de B (même commandes qu'à l'étape 6, sens inverse) et rattrape tout ce qui a été écrit pendant la panne.</li>
+<li>Fenêtre de maintenance : passer B en <code>super_read_only=ON</code>, attendre retard = 0, promouvoir A, remettre le DNS sur <code>192.168.1.11</code>, refaire de B le réplica.</li>
+</ol>
+</li>
+</ol>
+</div></section>
+
+<section class="band" id="c10"><div class="read">
+<span class="num">Chapitre 10</span>
+<h2>Un sinistre, minute par minute</h2>
+<p>Un mardi, le site A tombe. Voici ce qui se passe avec l'architecture v2, et le nom de chaque moment.</p>
+<ul class="tl">
+<li><time>10:00</time><span>Tout va bien. La sauvegarde horaire de 10:00 est copiée sur B. Le réplica a 1 s de retard.</span></li>
+<li><time>10:31:00</time><span>Coupure électrique totale du site A. <b>Sinistre.</b></span></li>
+<li><time>10:31:30</time><span>Prometheus sur B : la sonde vers A échoue depuis 30 s, alerte envoyée. <b>Détection</b> (MTTD).</span></li>
+<li><time>10:37</time><span>L'équipe confirme que A ne reviendra pas avant ce soir et <b>déclare le sinistre</b>. Ouverture du PRA.</span></li>
+<li><time>10:38</time><span>Sur B : dernière ligne reçue à 10:30:58. <b>RPA = 2 s</b>.</span></li>
+<li><time>10:39</time><span>Fencing : la règle NAT 80/443 de A est désactivée (au cas où A redémarre). Le réplica est <b>promu</b>.</span></li>
+<li><time>10:41</time><span>L'entrée DNS est changée sur OPNsense B vers 192.168.1.50.</span></li>
+<li><time>10:44</time><span>Le TTL expire, les clients arrivent sur B. HAProxy B → k3s B → MySQL B.</span></li>
+<li><time>10:46</time><span>Une commande de test passe. <b>Service rétabli. RTA = 15 min.</b></span></li>
+<li><time>J+2</time><span>Ansible reconstruit A, qui se resynchronise depuis B. <b>Failback</b> une nuit calme.</span></li>
+</ul>
+</div></section>
+
+<section class="band" id="c11"><div class="read">
+<span class="num">Chapitre 11</span>
+<h2>Questions d'oral, avec réponses</h2>
+<details><summary>Quelle différence entre HA et DR ?</summary><p>La HA protège contre la panne d'un composant, automatiquement, en secondes, dans le même site (Keepalived). La DR protège contre la perte d'un site entier, en minutes, sur un autre site, en général après une décision humaine (site B, réplica, DNS).</p></details>
+<details><summary>Pourquoi ne pas se contenter de la réplication ?</summary><p>Parce qu'elle copie aussi les erreurs. Un DROP TABLE sur A est rejoué sur B. Il faut des sauvegardes, conservées dans le temps, pour revenir avant l'erreur.</p></details>
+<details><summary>Quel est votre RPO ?</summary><p>Pour une perte de site : le retard de réplication, quelques secondes, mesuré par Seconds_Behind_Source et par l'exercice. Pour une corruption : l'intervalle entre deux sauvegardes, une heure.</p></details>
+<details><summary>Qu'est-ce qui compose votre RTO, et comment le réduire ?</summary><p>Détection + décision + promotion + bascule DNS + vérification. On réduit la détection avec Prometheus, la décision avec un PRA écrit, la bascule avec un TTL court, la reconstruction avec Ansible.</p></details>
+<details><summary>Pourquoi une réplication asynchrone ?</summary><p>Les sites sont reliés par un VPN avec de la latence. En synchrone, chaque écriture attendrait B et le site ralentirait, ou bloquerait si le tunnel tombe. On accepte quelques secondes de RPO en échange.</p></details>
+<details><summary>Qu'est-ce que le split-brain et comment l'évitez-vous ?</summary><p>Deux nœuds qui se croient tous deux primaires et acceptent des écritures divergentes. On l'évite par une décision humaine, le fencing de A avant de promouvoir B, et la lecture seule forcée du réplica.</p></details>
+<details><summary>Que se passe-t-il si le tunnel IPsec tombe ?</summary><p>Le site A continue de servir les clients, mais B ne reçoit plus rien : le RPO grandit chaque seconde. Prometheus doit alerter sur le retard de réplication. Quand le tunnel revient, le réplica rattrape grâce aux GTID.</p></details>
+<details><summary>À quoi sert Ansible dans un plan de reprise ?</summary><p>À reconstruire un site à l'identique à partir du code, en minutes au lieu de jours d'installation manuelle. Il garantit aussi que B ressemble vraiment à A, donc que la bascule fonctionne.</p></details>
+</div></section>
+
+<section class="band" id="c12"><div class="read">
+<span class="num">Chapitre 12</span>
+<h2>Glossaire</h2>
+<table class="stack">
+<thead><tr><th>Terme</th><th>Sens</th></tr></thead>
+<tbody>
+<tr><td>HA</td><td>Haute disponibilité : survivre à la panne d'un composant, automatiquement</td></tr>
+<tr><td>DR / PRA</td><td>Reprise après sinistre / Plan de reprise d'activité : redémarrer sur un autre site</td></tr>
+<tr><td>PCA</td><td>Plan de continuité d'activité : continuer sans interruption ; la DR en est la partie informatique</td></tr>
+<tr><td>RPO / RPA</td><td>Perte de données maximale acceptée / réellement constatée</td></tr>
+<tr><td>RTO / RTA</td><td>Durée de coupure maximale acceptée / réellement constatée</td></tr>
+<tr><td>MTTD / MTTR</td><td>Temps moyen de détection / de réparation</td></tr>
+<tr><td>Warm standby</td><td>Site de secours allumé et à jour, mais qui ne sert pas les clients</td></tr>
+<tr><td>Failover / failback</td><td>Bascule vers le secours / retour vers le site principal</td></tr>
+<tr><td>Binlog</td><td>Journal des modifications de MySQL, lu par le réplica</td></tr>
+<tr><td>GTID</td><td>Identifiant unique de chaque transaction MySQL</td></tr>
+<tr><td>Promotion</td><td>Transformer un réplica en primaire qui accepte les écritures</td></tr>
+<tr><td>Split-brain</td><td>Deux primaires en même temps, données divergentes</td></tr>
+<tr><td>Fencing</td><td>Empêcher l'ancien primaire d'écrire avant d'en promouvoir un autre</td></tr>
+<tr><td>TTL</td><td>Durée pendant laquelle une réponse DNS reste en cache</td></tr>
+<tr><td>k3s</td><td>Kubernetes léger : control plane, worker, pods</td></tr>
+<tr><td>Ingress</td><td>Point d'entrée HTTP du cluster (Traefik dans k3s)</td></tr>
+<tr><td>3-2-1</td><td>3 copies, 2 supports, 1 hors site</td></tr>
+<tr><td>IaC</td><td>Infrastructure as Code : l'infrastructure décrite par du code (Ansible)</td></tr>
+</tbody></table>
+<p style="color:var(--mute);font-size:14px">Pour aller plus loin sur chaque notion (MTBF, SLA, types de sites, normes), le cours complet en anglais est dans <code>Disaster-Recovery/README.md</code>.</p>
+</div></section>
+</main>
+
+<script>
+{
+const say={
+ n:"Normal : le client arrive sur le site A par 80/443. MySQL A copie chaque écriture vers B à travers le tunnel, et les sauvegardes partent aussi vers B. Le site B est allumé, à jour, et attend.",
+ h:"Haute disponibilité : le HAProxy MASTER de A tombe. Keepalived déplace la VIP 10.0.2.100 sur le BACKUP en environ 3 secondes. Le client ne remarque rien et on ne change pas de site.",
+ d:"Reprise après sinistre : tout le site A est perdu. Le réplica MySQL de B est promu primaire et l'entrée DNS pointe vers le WAN de B. Les clients arrivent sur B. Les secondes non encore répliquées sont perdues : c'est le RPO.",
+ f:"Retour : Ansible reconstruit A, qui devient d'abord réplica de B et rattrape les données. Pendant une fenêtre calme, on promeut A et on remet le DNS sur 192.168.1.11."
+};
+const arch=document.getElementById('arch'),p=document.getElementById('say'),btns=[...document.querySelectorAll('.ctl button')];
+const set=s=>{arch.dataset.s=s;p.textContent=say[s];btns.forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===s))};
+btns.forEach(b=>b.addEventListener('click',()=>set(b.dataset.s)));
+document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea'))return;const i=btns.findIndex(b=>b.getAttribute('aria-pressed')==='true');if(e.key==='ArrowRight'&&document.activeElement?.closest('.ctl')){btns[(i+1)%4].click();btns[(i+1)%4].focus()}if(e.key==='ArrowLeft'&&document.activeElement?.closest('.ctl')){btns[(i+3)%4].click();btns[(i+3)%4].focus()}});
+set('n');
+for(const pre of document.querySelectorAll('pre')){
+ const b=document.createElement('button');b.type='button';b.textContent='Copier';
+ b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(pre.querySelector('code').innerText);b.textContent='Copié'}catch(e){b.textContent='Sélectionne le texte'}setTimeout(()=>b.textContent='Copier',1600)});
+ pre.appendChild(b);
+}
+}
+</script>
+</body>
+</html>

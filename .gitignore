@@ -9,3 +9,6 @@
 .DS_Store
 .idea/
 .vscode/
+
+# Disaster Recovery: offline downloads (k3s, images), too big for git
+offline/

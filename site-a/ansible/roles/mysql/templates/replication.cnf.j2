@@ -1,0 +1,16 @@
+# Managed by Ansible (role mysql, v2 Step 7) - MySQL replication
+[mysqld]
+# unique number of this server (A = 1, B = 2)
+server-id = {{ mysql_server_id }}
+# the "diary" of changes (binlog)
+log_bin = mysql-bin
+# log the changed rows -> same result on the copy
+binlog_format = ROW
+# a unique ID (GTID) for every transaction
+gtid_mode = ON
+enforce_gtid_consistency = ON
+{% if mysql_role == 'replica' %}
+# replica: nobody can write, not even root (no split-brain)
+read_only = ON
+super_read_only = ON
+{% endif %}

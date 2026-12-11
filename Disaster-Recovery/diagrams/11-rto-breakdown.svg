@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 340" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker>
+  </defs>
+  <rect width="1000" height="340" fill="#ffffff"/>
+  <text x="500" y="34" text-anchor="middle" font-size="22" font-weight="700" fill="#0f172a">What is inside the RTO? (example: site A is lost)</text>
+  <text x="500" y="58" text-anchor="middle" font-size="13" fill="#475569">The technical switch is often the SHORTEST part. Detection and decision usually take longer.</text>
+
+  <!-- 15 min total over 900 px: 60 px per minute -->
+  <rect x="50" y="90" width="60" height="70" fill="#fecaca" stroke="#ffffff" stroke-width="2"/>
+  <rect x="110" y="90" width="300" height="70" fill="#fdba74" stroke="#ffffff" stroke-width="2"/>
+  <rect x="410" y="90" width="60" height="70" fill="#a5f3fc" stroke="#ffffff" stroke-width="2"/>
+  <rect x="470" y="90" width="120" height="70" fill="#bbf7d0" stroke="#ffffff" stroke-width="2"/>
+  <rect x="590" y="90" width="180" height="70" fill="#bfdbfe" stroke="#ffffff" stroke-width="2"/>
+  <rect x="770" y="90" width="180" height="70" fill="#ddd6fe" stroke="#ffffff" stroke-width="2"/>
+
+  <g text-anchor="middle" font-weight="700" fill="#0f172a">
+    <text x="80" y="122" font-size="11">Detect</text><text x="80" y="140" font-size="11">1 min</text>
+    <text x="260" y="122" font-size="14">Decide: "it's a disaster"</text><text x="260" y="142" font-size="13">5 min</text>
+    <text x="440" y="118" font-size="10">Promote</text><text x="440" y="132" font-size="10">MySQL</text><text x="440" y="146" font-size="10">1 min</text>
+    <text x="530" y="122" font-size="12">Apps on B</text><text x="530" y="140" font-size="12">2 min</text>
+    <text x="680" y="122" font-size="13">DNS switch + TTL</text><text x="680" y="140" font-size="13">3 min</text>
+    <text x="860" y="122" font-size="13">Validate / test</text><text x="860" y="140" font-size="13">3 min</text>
+  </g>
+
+  <line x1="54" y1="180" x2="946" y2="180" stroke="#2563eb" stroke-width="2.5" marker-start="url(#ab)" marker-end="url(#ab)"/>
+  <text x="500" y="203" text-anchor="middle" font-size="15" font-weight="700" fill="#1d4ed8">real recovery time (RTA) = 1 + 5 + 1 + 2 + 3 + 3 = 15 min.  Must be &lt;= RTO.</text>
+
+  <g font-size="12" fill="#334155">
+    <text x="50" y="240" font-weight="700" fill="#0f172a">How to make each part shorter:</text>
+    <text x="50" y="262">Detect: Prometheus alerts, external probes  ·  Decide: a written DR plan with clear criteria and who decides</text>
+    <text x="50" y="282">Promote + apps: a script or Ansible playbook, a runbook tested in drills  ·  DNS: low TTL (30 to 60 s), health-checked DNS</text>
+    <text x="50" y="302">Validate: automatic smoke tests (curl the site, check the last rows in the DB)</text>
+  </g>
+</svg>

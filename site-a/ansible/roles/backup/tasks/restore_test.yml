@@ -1,0 +1,23 @@
+---
+# Loads the newest backup into a separate database "restore_test", counts the employees, deletes it.
+# sql_log_bin=0: nothing is written in this replica's binlog, so replication is not disturbed.
+- name: Restore the newest backup into a test database and time it
+  ansible.builtin.shell: |
+    set -o pipefail
+    F=$(ls -t {{ backup_remote_dir }}/*.gz | head -1)
+    echo "file: $F"
+    TIMEFORMAT="seconds: %R"
+    time ( echo "SET GLOBAL super_read_only=OFF; SET SESSION sql_log_bin=0;
+            DROP DATABASE IF EXISTS restore_test; CREATE DATABASE restore_test; USE restore_test;"
+      gunzip -c "$F"
+      echo "SELECT COUNT(*) AS employees_in_backup FROM restore_test.employees;
+            DROP DATABASE restore_test; SET GLOBAL super_read_only=ON;" ) | mysql 2>&1
+  args:
+    executable: /bin/bash
+  register: restore
+  # "time" writes on stderr: shown with stdout below
+  changed_when: false
+
+- name: Result (write the time in the report)
+  ansible.builtin.debug:
+    msg: "{{ restore.stdout_lines + restore.stderr_lines }}"

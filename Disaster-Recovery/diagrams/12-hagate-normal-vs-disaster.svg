@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker>
+    <marker id="ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0891b2"/></marker>
+    <marker id="ap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker>
+  </defs>
+  <rect width="1000" height="560" fill="#ffffff"/>
+  <text x="500" y="32" text-anchor="middle" font-size="22" font-weight="700" fill="#0f172a">HAGate v2: normal mode vs disaster mode</text>
+
+  <!-- ================= LEFT: NORMAL ================= -->
+  <rect x="10" y="48" width="485" height="500" rx="12" fill="#f8fafc" stroke="#16a34a" stroke-width="2"/>
+  <text x="252" y="74" text-anchor="middle" font-size="16" font-weight="700" fill="#15803d">NORMAL MODE: site A serves, site B waits</text>
+  <rect x="190" y="86" width="125" height="32" rx="16" fill="#bbf7d0" stroke="#16a34a"/>
+  <text x="252" y="107" text-anchor="middle" font-size="13" font-weight="700" fill="#14532d">CLIENT</text>
+  <path d="M220,118 L130,148" stroke="#16a34a" stroke-width="3" marker-end="url(#ag)" fill="none"/>
+  <text x="140" y="130" font-size="11" font-weight="700" fill="#15803d">80/443</text>
+
+  <!-- site A col -->
+  <rect x="25" y="150" width="210" height="345" rx="10" fill="#ffffff" stroke="#93c5fd"/>
+  <text x="130" y="168" text-anchor="middle" font-size="12" font-weight="700" fill="#1d4ed8">SITE A (production)</text>
+  <g font-size="12" text-anchor="middle">
+    <rect x="45" y="178" width="170" height="34" rx="6" fill="#bbf7d0" stroke="#16a34a"/><text x="130" y="200" fill="#14532d">OPNsense + DNS</text>
+    <rect x="45" y="230" width="170" height="34" rx="6" fill="#fed7aa" stroke="#ea580c"/><text x="130" y="252" fill="#7c2d12">HAProxy (VIP .100)</text>
+    <rect x="45" y="282" width="170" height="34" rx="6" fill="#ddd6fe" stroke="#7c3aed"/><text x="130" y="304" fill="#4c1d95">k3s: Ingress + web pods</text>
+    <rect x="45" y="334" width="170" height="34" rx="6" fill="#a5f3fc" stroke="#0891b2" stroke-width="2"/><text x="130" y="356" font-weight="700" fill="#164e63">MySQL PRIMARY</text>
+    <rect x="45" y="386" width="170" height="34" rx="6" fill="#fef3c7" stroke="#d97706"/><text x="130" y="408" fill="#78350f">Backups (RPO)</text>
+  </g>
+  <g stroke="#16a34a" stroke-width="2.5" marker-end="url(#ag)">
+    <line x1="130" y1="212" x2="130" y2="228"/><line x1="130" y1="264" x2="130" y2="280"/><line x1="130" y1="316" x2="130" y2="332"/><line x1="130" y1="368" x2="130" y2="384"/>
+  </g>
+  <text x="130" y="447" text-anchor="middle" font-size="11" fill="#334155">receives all reads and writes</text>
+  <text x="130" y="465" text-anchor="middle" font-size="11" fill="#334155">backups every X min = the RPO</text>
+  <text x="130" y="483" text-anchor="middle" font-size="11" fill="#334155">for data corruption</text>
+
+  <!-- site B col -->
+  <rect x="270" y="150" width="210" height="345" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <text x="375" y="168" text-anchor="middle" font-size="12" font-weight="700" fill="#64748b">SITE B (standby)</text>
+  <g font-size="12" text-anchor="middle" fill="#475569">
+    <rect x="290" y="178" width="170" height="34" rx="6" fill="#e2e8f0" stroke="#94a3b8"/><text x="375" y="200">OPNsense + DNS</text>
+    <rect x="290" y="230" width="170" height="34" rx="6" fill="#e2e8f0" stroke="#94a3b8"/><text x="375" y="252">HAProxy (no traffic)</text>
+    <rect x="290" y="282" width="170" height="34" rx="6" fill="#e2e8f0" stroke="#94a3b8"/><text x="375" y="304">k3s (running, idle)</text>
+    <rect x="290" y="334" width="170" height="34" rx="6" fill="#cffafe" stroke="#0891b2"/><text x="375" y="356" fill="#164e63">MySQL REPLICA (read_only)</text>
+    <rect x="290" y="386" width="170" height="34" rx="6" fill="#e2e8f0" stroke="#94a3b8"/><text x="375" y="408">Backups + restore test</text>
+  </g>
+  <line x1="217" y1="195" x2="288" y2="195" stroke="#7c3aed" stroke-width="2.5" marker-start="url(#ap)" marker-end="url(#ap)"/>
+  <text x="252" y="188" text-anchor="middle" font-size="10" font-weight="700" fill="#7c3aed">IPsec</text>
+  <line x1="217" y1="351" x2="288" y2="351" stroke="#0891b2" stroke-width="2.5" stroke-dasharray="6 4" marker-end="url(#ac)"/>
+  <text x="252" y="343" text-anchor="middle" font-size="10" font-weight="700" fill="#0e7490">async</text>
+  <text x="252" y="368" text-anchor="middle" font-size="10" font-weight="700" fill="#0e7490">repl.</text>
+  <text x="375" y="447" text-anchor="middle" font-size="11" fill="#334155">ready but not used by clients</text>
+  <text x="375" y="465" text-anchor="middle" font-size="11" fill="#334155">replica a few seconds behind A</text>
+  <text x="375" y="483" text-anchor="middle" font-size="11" fill="#334155">= the RPO for a site loss</text>
+
+  <!-- ================= RIGHT: DISASTER ================= -->
+  <rect x="505" y="48" width="485" height="500" rx="12" fill="#f8fafc" stroke="#dc2626" stroke-width="2"/>
+  <text x="747" y="74" text-anchor="middle" font-size="16" font-weight="700" fill="#b91c1c">DISASTER MODE: site A lost, site B serves</text>
+  <rect x="685" y="86" width="125" height="32" rx="16" fill="#bbf7d0" stroke="#16a34a"/>
+  <text x="747" y="107" text-anchor="middle" font-size="13" font-weight="700" fill="#14532d">CLIENT</text>
+  <path d="M780,118 L870,148" stroke="#16a34a" stroke-width="3" marker-end="url(#ag)" fill="none"/>
+  <text x="840" y="128" font-size="11" font-weight="700" fill="#15803d">DNS now points to B</text>
+
+  <!-- site A dead -->
+  <rect x="520" y="150" width="210" height="345" rx="10" fill="#fef2f2" stroke="#fca5a5"/>
+  <text x="625" y="168" text-anchor="middle" font-size="12" font-weight="700" fill="#b91c1c">SITE A: DOWN</text>
+  <g font-size="12" text-anchor="middle" fill="#94a3b8">
+    <rect x="540" y="178" width="170" height="34" rx="6" fill="#f1f5f9" stroke="#cbd5e1"/><text x="625" y="200">OPNsense + DNS</text>
+    <rect x="540" y="230" width="170" height="34" rx="6" fill="#f1f5f9" stroke="#cbd5e1"/><text x="625" y="252">HAProxy</text>
+    <rect x="540" y="282" width="170" height="34" rx="6" fill="#f1f5f9" stroke="#cbd5e1"/><text x="625" y="304">k3s</text>
+    <rect x="540" y="334" width="170" height="34" rx="6" fill="#f1f5f9" stroke="#cbd5e1"/><text x="625" y="356">MySQL primary</text>
+    <rect x="540" y="386" width="170" height="34" rx="6" fill="#f1f5f9" stroke="#cbd5e1"/><text x="625" y="408">Backups</text>
+  </g>
+  <line x1="545" y1="180" x2="705" y2="418" stroke="#dc2626" stroke-width="5" opacity="0.7"/>
+  <line x1="705" y1="180" x2="545" y2="418" stroke="#dc2626" stroke-width="5" opacity="0.7"/>
+  <text x="625" y="447" text-anchor="middle" font-size="11" fill="#7f1d1d">fire, power cut, ISP down...</text>
+  <text x="625" y="465" text-anchor="middle" font-size="11" fill="#7f1d1d">later: rebuilt with Ansible,</text>
+  <text x="625" y="483" text-anchor="middle" font-size="11" fill="#7f1d1d">then used for failback</text>
+
+  <!-- site B active -->
+  <rect x="765" y="150" width="210" height="345" rx="10" fill="#ffffff" stroke="#16a34a" stroke-width="2"/>
+  <text x="870" y="168" text-anchor="middle" font-size="12" font-weight="700" fill="#15803d">SITE B: NOW PRODUCTION</text>
+  <g font-size="12" text-anchor="middle">
+    <rect x="785" y="178" width="170" height="34" rx="6" fill="#bbf7d0" stroke="#16a34a"/><text x="870" y="200" fill="#14532d">OPNsense + DNS</text>
+    <rect x="785" y="230" width="170" height="34" rx="6" fill="#fed7aa" stroke="#ea580c"/><text x="870" y="252" fill="#7c2d12">HAProxy (VIP .100)</text>
+    <rect x="785" y="282" width="170" height="34" rx="6" fill="#ddd6fe" stroke="#7c3aed"/><text x="870" y="304" fill="#4c1d95">k3s: Ingress + web pods</text>
+    <rect x="785" y="334" width="170" height="34" rx="6" fill="#a5f3fc" stroke="#0891b2" stroke-width="2"/><text x="870" y="356" font-weight="700" fill="#164e63">MySQL PROMOTED</text>
+    <rect x="785" y="386" width="170" height="34" rx="6" fill="#fef3c7" stroke="#d97706"/><text x="870" y="408" fill="#78350f">Backups (now from B)</text>
+  </g>
+  <g stroke="#16a34a" stroke-width="2.5" marker-end="url(#ag)">
+    <line x1="870" y1="212" x2="870" y2="228"/><line x1="870" y1="264" x2="870" y2="280"/><line x1="870" y1="316" x2="870" y2="332"/><line x1="870" y1="368" x2="870" y2="384"/>
+  </g>
+  <text x="870" y="447" text-anchor="middle" font-size="11" fill="#334155">read_only turned OFF</text>
+  <text x="870" y="465" text-anchor="middle" font-size="11" fill="#334155">writes lost = replication lag</text>
+  <text x="870" y="483" text-anchor="middle" font-size="11" fill="#334155">at the moment A died (RPA)</text>
+  <text x="747" y="525" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">Time from "A dies" to "B serves" = the real RTO (RTA)</text>
+</svg>

@@ -1,0 +1,30 @@
+---
+- name: rsync is installed
+  ansible.builtin.apt:
+    name: rsync
+    state: present
+
+- name: User "backup" (only receives files, not admin)
+  ansible.builtin.user:
+    name: "{{ backup_user }}"
+    shell: /bin/bash
+    create_home: true
+
+- name: Folders for the SSH key and for the backups
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ backup_user }}"
+    group: "{{ backup_user }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "/home/{{ backup_user }}/.ssh", mode: "0700" }
+    - { path: "{{ backup_remote_dir }}", mode: "0755" }
+
+- name: Accept only the other site's key (file given by the other site)
+  ansible.builtin.copy:
+    dest: "/home/{{ backup_user }}/.ssh/authorized_keys"
+    content: "{{ lookup('file', backup_pubkey_file) }}\n"
+    owner: "{{ backup_user }}"
+    group: "{{ backup_user }}"
+    mode: "0600"

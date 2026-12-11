@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker>
+  </defs>
+  <rect width="1000" height="500" fill="#ffffff"/>
+  <text x="500" y="34" text-anchor="middle" font-size="22" font-weight="700" fill="#0f172a">The four DR strategies: what is running on the DR site?</text>
+  <text x="500" y="58" text-anchor="middle" font-size="13" fill="#475569">Lower RTO/RPO costs more. Choose based on the business requirements (BIA).</text>
+
+  <!-- card 1 -->
+  <rect x="20" y="80" width="225" height="320" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
+  <text x="132" y="110" text-anchor="middle" font-size="16" font-weight="700" fill="#334155">1. Backup &amp; Restore</text>
+  <text x="132" y="128" text-anchor="middle" font-size="11" fill="#64748b">classic name: COLD site</text>
+  <rect x="45" y="142" width="175" height="60" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-dasharray="5 4"/>
+  <text x="132" y="165" text-anchor="middle" font-size="11" fill="#64748b">DR site: nothing running</text>
+  <rect x="95" y="175" width="75" height="20" rx="3" fill="#fed7aa" stroke="#ea580c"/>
+  <text x="132" y="189" text-anchor="middle" font-size="10" fill="#7c2d12">backups only</text>
+  <g font-size="12" fill="#334155">
+    <text x="35" y="228">Only backup files are copied</text>
+    <text x="35" y="245">to the other site. After the</text>
+    <text x="35" y="262">disaster, servers are rebuilt</text>
+    <text x="35" y="279">(Ansible) and data restored.</text>
+  </g>
+  <text x="35" y="315" font-size="13" font-weight="700" fill="#dc2626">RPO: hours (last backup)</text>
+  <text x="35" y="337" font-size="13" font-weight="700" fill="#dc2626">RTO: hours to days</text>
+  <text x="35" y="370" font-size="13" font-weight="700" fill="#334155">Cost: $</text>
+
+  <!-- card 2 -->
+  <rect x="263" y="80" width="225" height="320" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
+  <text x="375" y="110" text-anchor="middle" font-size="16" font-weight="700" fill="#334155">2. Pilot Light</text>
+  <text x="375" y="128" text-anchor="middle" font-size="11" fill="#64748b">the "pilot flame" of a gas heater</text>
+  <rect x="288" y="142" width="175" height="60" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-dasharray="5 4"/>
+  <rect x="298" y="152" width="70" height="20" rx="3" fill="#e2e8f0" stroke="#94a3b8" stroke-dasharray="3 2"/>
+  <text x="333" y="166" text-anchor="middle" font-size="10" fill="#64748b">web (off)</text>
+  <rect x="380" y="152" width="75" height="20" rx="3" fill="#a5f3fc" stroke="#0891b2"/>
+  <text x="417" y="166" text-anchor="middle" font-size="10" fill="#164e63">DB replica ON</text>
+  <rect x="298" y="177" width="70" height="20" rx="3" fill="#e2e8f0" stroke="#94a3b8" stroke-dasharray="3 2"/>
+  <text x="333" y="191" text-anchor="middle" font-size="10" fill="#64748b">proxy (off)</text>
+  <g font-size="12" fill="#334155">
+    <text x="278" y="228">Only the core (the database</text>
+    <text x="278" y="245">replica) is always running.</text>
+    <text x="278" y="262">Web and proxies are started</text>
+    <text x="278" y="279">when the disaster happens.</text>
+  </g>
+  <text x="278" y="315" font-size="13" font-weight="700" fill="#ea580c">RPO: seconds to minutes</text>
+  <text x="278" y="337" font-size="13" font-weight="700" fill="#ea580c">RTO: tens of minutes</text>
+  <text x="278" y="370" font-size="13" font-weight="700" fill="#334155">Cost: $$</text>
+
+  <!-- card 3 (HAGate) -->
+  <rect x="506" y="80" width="225" height="320" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="4"/>
+  <rect x="551" y="68" width="135" height="24" rx="12" fill="#2563eb"/>
+  <text x="618" y="85" text-anchor="middle" font-size="12" font-weight="700" fill="#ffffff">HAGate v2 is here</text>
+  <text x="618" y="114" text-anchor="middle" font-size="16" font-weight="700" fill="#1d4ed8">3. Warm Standby</text>
+  <text x="618" y="132" text-anchor="middle" font-size="11" fill="#64748b">classic name: WARM / HOT site</text>
+  <rect x="531" y="142" width="175" height="60" rx="6" fill="#ffffff" stroke="#93c5fd"/>
+  <rect x="541" y="152" width="70" height="20" rx="3" fill="#bbf7d0" stroke="#16a34a"/>
+  <text x="576" y="166" text-anchor="middle" font-size="10" fill="#14532d">k3s web ON</text>
+  <rect x="623" y="152" width="75" height="20" rx="3" fill="#a5f3fc" stroke="#0891b2"/>
+  <text x="660" y="166" text-anchor="middle" font-size="10" fill="#164e63">DB replica ON</text>
+  <rect x="541" y="177" width="70" height="20" rx="3" fill="#fde68a" stroke="#d97706"/>
+  <text x="576" y="191" text-anchor="middle" font-size="10" fill="#78350f">HAProxy ON</text>
+  <text x="660" y="191" text-anchor="middle" font-size="10" fill="#64748b">no users yet</text>
+  <g font-size="12" fill="#334155">
+    <text x="521" y="228">A complete copy runs all the</text>
+    <text x="521" y="245">time (maybe smaller), but gets</text>
+    <text x="521" y="262">no traffic. At failover: promote</text>
+    <text x="521" y="279">the DB and switch the DNS.</text>
+  </g>
+  <text x="521" y="315" font-size="13" font-weight="700" fill="#2563eb">RPO: seconds (lag)</text>
+  <text x="521" y="337" font-size="13" font-weight="700" fill="#2563eb">RTO: minutes</text>
+  <text x="521" y="370" font-size="13" font-weight="700" fill="#334155">Cost: $$$</text>
+
+  <!-- card 4 -->
+  <rect x="749" y="80" width="225" height="320" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
+  <text x="861" y="110" text-anchor="middle" font-size="16" font-weight="700" fill="#334155">4. Multi-site Active/Active</text>
+  <text x="861" y="128" text-anchor="middle" font-size="11" fill="#64748b">classic name: MIRRORED site</text>
+  <rect x="774" y="142" width="175" height="60" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="861" y="165" text-anchor="middle" font-size="11" font-weight="700" fill="#15803d">both sites serve users</text>
+  <text x="861" y="185" text-anchor="middle" font-size="11" fill="#15803d">50% / 50% of the traffic</text>
+  <g font-size="12" fill="#334155">
+    <text x="764" y="228">Both sites are production at</text>
+    <text x="764" y="245">the same time. If one dies,</text>
+    <text x="764" y="262">the other already serves. Needs</text>
+    <text x="764" y="279">a multi-primary database.</text>
+  </g>
+  <text x="764" y="315" font-size="13" font-weight="700" fill="#16a34a">RPO: ~0</text>
+  <text x="764" y="337" font-size="13" font-weight="700" fill="#16a34a">RTO: ~0 (seconds)</text>
+  <text x="764" y="370" font-size="13" font-weight="700" fill="#334155">Cost: $$$$</text>
+
+  <!-- arrows -->
+  <line x1="30" y1="430" x2="965" y2="430" stroke="#334155" stroke-width="2.5" marker-end="url(#ad)"/>
+  <text x="500" y="452" text-anchor="middle" font-size="13" font-weight="700" fill="#334155">cost and complexity go UP</text>
+  <line x1="30" y1="470" x2="965" y2="470" stroke="#16a34a" stroke-width="2.5" marker-end="url(#ad)"/>
+  <text x="500" y="492" text-anchor="middle" font-size="13" font-weight="700" fill="#15803d">RTO and RPO get SMALLER (less downtime, less data lost)</text>
+</svg>

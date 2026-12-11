@@ -1,0 +1,33 @@
+---
+# Step 1 (offline): copy everything k3s needs from the laptop (HAGate/offline) into the VM.
+# The VMs have no Internet, so nothing is downloaded here.
+
+- name: k3s program
+  ansible.builtin.copy:
+    src: "{{ offline_dir }}/k3s/k3s"
+    dest: /usr/local/bin/k3s
+    mode: "0755"
+
+- name: k3s install script
+  ansible.builtin.copy:
+    src: "{{ offline_dir }}/k3s/install.sh"
+    dest: /usr/local/share/k3s-install.sh
+    mode: "0755"
+
+- name: Folder that k3s imports images from when it starts
+  ansible.builtin.file:
+    path: /var/lib/rancher/k3s/agent/images
+    state: directory
+    mode: "0755"
+
+- name: k3s system images (Traefik, CoreDNS, pause...)
+  ansible.builtin.copy:
+    src: "{{ offline_dir }}/k3s/k3s-airgap-images-amd64.tar.zst"
+    dest: /var/lib/rancher/k3s/agent/images/
+
+- name: Our images (website + monitoring)
+  ansible.builtin.copy:
+    src: "{{ offline_dir }}/images/{{ item }}"
+    dest: /var/lib/rancher/k3s/agent/images/{{ item }}
+  loop: "{{ k3s_images }}"
+  register: app_images   # used after the install: re-import only what changed

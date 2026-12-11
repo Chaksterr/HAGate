@@ -1,0 +1,29 @@
+---
+# v2 Step 8 - hourly backup of appdb (3-2-1)
+#   sender   (Site A): SSH key, backup script, hourly cron, rsync to the other site
+#   receiver (Site B): user "backup" that only accepts A's key, folder for the backups
+#   restore test (Site B): only with --tags restore_test
+
+- name: Sender (Site A)
+  ansible.builtin.include_tasks:
+    file: sender.yml
+    apply:
+      tags: [backup]
+  when: backup_role == 'sender'
+  tags: [backup]
+
+- name: Receiver (Site B)
+  ansible.builtin.include_tasks:
+    file: receiver.yml
+    apply:
+      tags: [backup]
+  when: backup_role == 'receiver'
+  tags: [backup]
+
+- name: Restore test (Site B, run on demand)
+  ansible.builtin.include_tasks:
+    file: restore_test.yml
+    apply:
+      tags: [restore_test]
+  when: backup_role == 'receiver'
+  tags: [never, restore_test]

@@ -1,0 +1,26 @@
+---
+# Step 3: k3s worker on sitea-k3s-agent (10.0.2.9), joins the server with its token.
+
+- name: Install k3s agent (offline) and join the server
+  ansible.builtin.command: sh /usr/local/share/k3s-install.sh
+  environment:
+    INSTALL_K3S_SKIP_DOWNLOAD: "true"
+    K3S_URL: "https://{{ k3s_server_ip }}:6443"
+    K3S_TOKEN: "{{ hostvars[groups['web'][0]].k3s_token }}"   # read by the k3s_server role
+    INSTALL_K3S_EXEC: "agent --node-ip {{ k3s_agent_ip }} --flannel-iface {{ lan_iface }}"
+  args:
+    creates: /etc/systemd/system/k3s-agent.service
+  no_log: true    # never print the token
+
+- name: k3s agent running
+  ansible.builtin.service:
+    name: k3s-agent
+    state: started
+    enabled: true
+
+- name: Import images that changed while k3s was already running
+  ansible.builtin.command: k3s ctr images import /var/lib/rancher/k3s/agent/images/{{ item.item }}
+  loop: "{{ app_images.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.changed

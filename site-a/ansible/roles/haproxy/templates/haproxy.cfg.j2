@@ -20,4 +20,6 @@ frontend http_in
 backend web_servers
     balance roundrobin
     option httpchk GET /
-    server web1 {{ web_ip }}:80 check
+    # v2: the website runs in k3s, Traefik answers on port 80 of both nodes
+    server k3s-server {{ web_ip }}:80 check
+    server k3s-agent  {{ k3s_agent_ip }}:80 check

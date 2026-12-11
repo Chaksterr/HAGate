@@ -1,0 +1,47 @@
+---
+# Step 3: k3s control plane on sitea-web (10.0.2.7).
+
+- name: Apache must not hold port 80 any more (Traefik answers there now)
+  ansible.builtin.service:
+    name: apache2
+    state: stopped
+    enabled: false
+  failed_when: false        # fine if Apache is not installed
+
+- name: Install k3s server (offline)
+  ansible.builtin.command: sh /usr/local/share/k3s-install.sh
+  environment:
+    INSTALL_K3S_SKIP_DOWNLOAD: "true"     # use /usr/local/bin/k3s already copied
+    # --node-ip / --flannel-iface: use the LAN card enp0s8, not the Vagrant NAT card
+    INSTALL_K3S_EXEC: "server --node-ip {{ web_ip }} --flannel-iface {{ lan_iface }}"
+  args:
+    creates: /etc/systemd/system/k3s.service   # run only the first time
+
+- name: k3s server running
+  ansible.builtin.service:
+    name: k3s
+    state: started
+    enabled: true
+
+- name: Wait for the join token (created at first start)
+  ansible.builtin.wait_for:
+    path: /var/lib/rancher/k3s/server/node-token
+    timeout: 180
+
+- name: Read the join token
+  ansible.builtin.slurp:
+    src: /var/lib/rancher/k3s/server/node-token
+  register: token_file
+  no_log: true
+
+- name: Keep the token for the agent play
+  ansible.builtin.set_fact:
+    k3s_token: "{{ token_file.content | b64decode | trim }}"
+  no_log: true
+
+- name: Import images that changed while k3s was already running
+  ansible.builtin.command: k3s ctr images import /var/lib/rancher/k3s/agent/images/{{ item.item }}
+  loop: "{{ app_images.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.changed
