@@ -1,24 +1,98 @@
 ---
-# The application stack. Groups db / web / ha come from inventory.ini.
+# The application stack. Groups db / web / ha / k3s_* come from inventory.ini.
 - name: Database
   hosts: db
   become: true
-  roles:
-    - role: mysql
+  tasks:
+    - name: Configure MySQL
+      ansible.builtin.import_role:
+        name: mysql
       tags: [mysql]
+
+- name: Backup target on the replica
+  hosts: db
+  become: true
+  tasks:
+    - name: Prepare the backup receiver
+      ansible.builtin.import_role:
+        name: backup_target
+      tags: [backup, backup-target]
 
 - name: Web server
   hosts: web
   become: true
-  roles:
-    - role: web
+  tasks:
+    - name: Configure the web server
+      ansible.builtin.import_role:
+        name: web
       tags: [web]
 
 - name: Load balancers
   hosts: ha
   become: true
-  roles:
-    - role: haproxy
+  tasks:
+    - name: Configure HAProxy
+      ansible.builtin.import_role:
+        name: haproxy
       tags: [haproxy]
-    - role: keepalived
+    - name: Configure Keepalived
+      ansible.builtin.import_role:
+        name: keepalived
       tags: [keepalived]
+
+# k3s: host prep (common) + install. The server play runs first so the agent
+# can read the join token from it. Server is tainted; workloads run on the agent.
+- name: k3s server
+  hosts: k3s_server
+  become: true
+  tasks:
+    - name: Prepare the host
+      ansible.builtin.import_role:
+        name: common
+      tags: [common, k3s, k3s-prep]
+    - name: Install and configure the k3s server
+      ansible.builtin.import_role:
+        name: k3s
+        tasks_from: server
+      tags: [k3s, k3s-server]
+
+- name: k3s agent
+  hosts: k3s_agent
+  become: true
+  tasks:
+    - name: Prepare the host
+      ansible.builtin.import_role:
+        name: common
+      tags: [common, k3s, k3s-prep]
+    - name: Join the k3s agent to the cluster
+      ansible.builtin.import_role:
+        name: k3s
+        tasks_from: agent
+      tags: [k3s, k3s-agent]
+
+- name: Application on k3s
+  hosts: k3s_server
+  become: true
+  tasks:
+    - name: Deploy the application
+      ansible.builtin.import_role:
+        name: k3s_app
+      tags: [k3s-app, app]
+
+- name: Monitoring on k3s
+  hosts: k3s_server
+  become: true
+  tasks:
+    - name: Deploy monitoring
+      ansible.builtin.import_role:
+        name: monitoring
+      tags: [monitoring]
+
+- name: UI port-forward daemon
+  hosts: k3s_server
+  become: true
+  tasks:
+    - name: Install the UI port-forward daemon
+      ansible.builtin.import_role:
+        name: ui_portforward
+      tags: [ui, portforward]

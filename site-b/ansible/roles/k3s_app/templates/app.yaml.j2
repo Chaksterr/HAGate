@@ -1,0 +1,98 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ app_secret_name }}
+  namespace: {{ app_namespace }}
+type: Opaque
+data:
+  index.php: {{ lookup('template', playbook_dir + '/roles/web/templates/index.php.j2') | b64encode }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ app_deployment_name }}
+  namespace: {{ app_namespace }}
+spec:
+  replicas: {{ app_replicas }}
+  selector:
+    matchLabels:
+      app: hagate-web
+  template:
+    metadata:
+      labels:
+        app: hagate-web
+      annotations:
+        hagate.io/index-php-sha: "{{ lookup('template', playbook_dir + '/roles/web/templates/index.php.j2') | hash('sha256') }}"
+    spec:
+      containers:
+        - name: web
+          image: {{ app_image }}
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          volumeMounts:
+            - name: app
+              mountPath: /var/www/html/index.php
+              subPath: index.php
+      volumes:
+        - name: app
+          secret:
+            secretName: {{ app_secret_name }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hagate-web
+  namespace: {{ app_namespace }}
+spec:
+  selector:
+    app: hagate-web
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: hagate-web
+  namespace: {{ app_namespace }}
+spec:
+  ingressClassName: traefik
+  rules:
+{% for host in [app_host] + app_host_aliases %}
+    - host: {{ host }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: hagate-web
+                port:
+                  number: 80
+{% endfor %}
+---
+# Standard Ingress hosts cannot be IP addresses (Kubernetes rejects them).
+# Traefik's Host matcher does accept an IP literal, so the WAN address gets
+# its own IngressRoute on the same Traefik entry point.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: hagate-web-wan
+  namespace: {{ app_namespace }}
+spec:
+  entryPoints:
+    - web
+  routes:
+    - match: Host(`{{ site_wan_ip }}`)
+      kind: Rule
+      services:
+        - name: hagate-web
+          port: 80

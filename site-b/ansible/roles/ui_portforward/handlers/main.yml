@@ -1,0 +1,6 @@
+---
+- name: Restart UI port-forward
+  ansible.builtin.systemd:
+    name: hagate-ui-portforward
+    state: restarted
+    daemon_reload: true

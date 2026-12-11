@@ -1,0 +1,36 @@
+---
+# Host preparation shared by the k3s nodes. k3s itself is installed MANUALLY
+# (see K3S-MANUAL.md); this role only makes the host ready: time sync, MTU
+# probing for the IPsec/overlay path, and local name resolution.
+- name: Ensure chrony is installed
+  ansible.builtin.apt:
+    name: chrony
+    state: present
+    update_cache: true
+
+- name: Point chrony at the site gateway
+  ansible.builtin.copy:
+    dest: /etc/chrony/conf.d/hagate.conf
+    mode: "0644"
+    content: |
+      # HAGate: the OPNsense gateway is the site NTP source.
+      server {{ lan_gw }} iburst
+  notify: Restart chrony
+
+- name: Enable TCP MTU probing for the IPsec / k3s overlay path
+  ansible.builtin.copy:
+    dest: /etc/sysctl.d/99-hagate.conf
+    mode: "0644"
+    content: |
+      # HAGate: IPsec + flannel benefit from path-MTU discovery.
+      net.ipv4.tcp_mtu_probing = 1
+  notify: Reload sysctl
+
+- name: Resolve the k3s nodes and the canonical app name locally
+  ansible.builtin.blockinfile:
+    path: /etc/hosts
+    marker: "# {mark} HAGate cluster"
+    block: |
+      {{ k3s_server_ip }} {{ site_name }}-k3s-server
+      {{ k3s_agent_ip }} {{ site_name }}-k3s-agent
+      {{ vip }} {{ app_host }}

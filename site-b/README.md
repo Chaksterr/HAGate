@@ -20,7 +20,7 @@ Same roles as Site A, Site B values. Only the variables differ.
 
 This folder has **no Vagrantfile on purpose**: the four VMs are created by
 `../../vagrant/Vagrantfile` (repo root `infra/`), the same place as
-`siteb-client` and `isp-router`.
+`siteb-client`.
 
 ```bash
 cd /home/jmal/Desktop/infra/vagrant

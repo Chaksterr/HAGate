@@ -1,0 +1,9 @@
+---
+monitoring_namespace: monitoring
+prometheus_image: prom/prometheus:v2.53.0
+grafana_image: grafana/grafana:11.1.0
+blackbox_image: prom/blackbox-exporter:v0.25.0
+node_exporter_image: prom/node-exporter:v1.8.1
+mysqld_exporter_image: prom/mysqld-exporter:v0.15.1
+prometheus_storage: 5Gi
+grafana_storage: 1Gi

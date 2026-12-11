@@ -19,3 +19,36 @@ db_pass: app123
 # Site A binds the VIP (needs net.ipv4.ip_nonlocal_bind); Site B binds *:80
 # so each HAProxy node can also be tested directly (runbook §10 check).
 haproxy_bind: "*"
+
+# --- archv2 k3s tier (installed and configured by the k3s role) ---------------
+k3s_server_ip: 10.15.15.20
+k3s_agent_ip: 10.15.15.21
+k3s_api_port: 6443
+k3s_nodeport_http: 30080
+k3s_nodeport_https: 30443
+# Canonical DNS name (user choice 2026-12-11). The guide and the B resolver use
+# www.hagate.lab; app.hagate.lab is kept as an alias for the old lab commands.
+app_host: www.hagate.lab
+app_host_aliases:
+  - app.hagate.lab
+# Site B WAN address. OPNsense forwards :80 to the VIP; Traefik also accepts
+# this address as a Host so the lab URL http://192.168.1.50/ reaches the app.
+site_wan_ip: 192.168.1.50
+# Site B is the read_only replica of Site A's primary (Site A LAN 10.0.2.0/24).
+db_role: replica
+db_primary_host: 10.0.2.8
+# Step 7 - Site B replica settings. Site A's primary setup uses its own values.
+mysql_server_id: 2
+repl_user: repl
+repl_pass: repl123
+seed_file: "{{ playbook_dir }}/../../offline/replication/start.sql"
+
+# Step 8 - Site A's backup public key (Ahmed sends only the public line).
+# The role skips authorized_keys while this is empty.
+sitea_backup_pubkey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBk7Q/5yfW3/ttU2ZFcpWdszFFIDcGwqxiucCWCmbson root@sitea-mysql"
+
+# --- monitoring (lab only; move to ansible-vault in Phase 1) ------------------
+grafana_admin_user: admin
+grafana_admin_pass: admin
+db_exporter_user: exporter
+db_exporter_pass: exporter123

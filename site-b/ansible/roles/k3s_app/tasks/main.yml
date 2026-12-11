@@ -1,0 +1,33 @@
+---
+- name: Ensure the application namespace exists
+  ansible.builtin.shell: |
+    set -euo pipefail
+    k3s kubectl create namespace {{ app_namespace }} --dry-run=client -o yaml | k3s kubectl apply -f -
+  args:
+    executable: /bin/bash
+  register: app_ns
+  changed_when: "'created' in app_ns.stdout or 'configured' in app_ns.stdout"
+
+- name: Render the application manifests
+  ansible.builtin.template:
+    src: app.yaml.j2
+    dest: /tmp/hagate-app.yaml
+    mode: "0600"
+  no_log: true
+
+- name: Apply the application manifests
+  ansible.builtin.command: k3s kubectl apply -f /tmp/hagate-app.yaml
+  register: app_apply
+  changed_when: "'unchanged' not in app_apply.stdout"
+  no_log: true
+
+- name: Remove the rendered manifests
+  ansible.builtin.file:
+    path: /tmp/hagate-app.yaml
+    state: absent
+
+- name: Wait for the application rollout
+  ansible.builtin.command: >-
+    k3s kubectl -n {{ app_namespace }} rollout status
+    deployment/{{ app_deployment_name }} --timeout=180s
+  changed_when: false
