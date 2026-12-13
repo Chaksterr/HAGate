@@ -1,6 +1,6 @@
 # 🔐 HAGate
 
-**Deux sites d'entreprise reliés par un tunnel IPsec chiffré, chacun publiant une application web hautement disponible derrière un pare-feu OPNsense.**
+**Deux sites d'entreprise reliés par un tunnel IPsec chiffré, chacun publiant une application web hautement disponible derrière un pare-feu OPNsense (v1), puis protégés par un plan de reprise d'activité entre les deux sites (v2).**
 
 ![OPNsense](https://img.shields.io/badge/OPNsense-26.7-D94F00?logo=opnsense&logoColor=white) ![IPsec](https://img.shields.io/badge/IPsec-IKEv2%20%2F%20ESP-7C3AED) ![HAProxy](https://img.shields.io/badge/HAProxy-reverse%20proxy-106DA9) ![Keepalived](https://img.shields.io/badge/Keepalived-VRRP-D97706) ![Vagrant](https://img.shields.io/badge/Vagrant-2.4-1868F2?logo=vagrant&logoColor=white) ![Ansible](https://img.shields.io/badge/Ansible-2.14%2B-EE0000?logo=ansible&logoColor=white)
 
@@ -14,6 +14,17 @@ Au départ : deux sites, chacun avec un pare-feu OPNsense et quatre VM Ubuntu. �
 | B | Mohamed Ali Djemal | `10.15.15.0/24` | [`site-b/`](site-b/) |
 
 **État :** les sites A et B sont construits et testés (parties 1 à 5). Le tunnel IPsec (partie 6) se configure en binôme.
+
+## Versions
+
+| Version | Ce qu'elle apporte | Branche |
+|---|---|---|
+| **v1 : interconnexion sécurisée de deux sites** | pare-feu et NAT OPNsense, haute disponibilité HAProxy + Keepalived, tunnel IKEv2/ESP entre les deux LAN | `main` (cette branche, décrite ci-dessous) |
+| **v2 : plan de reprise d'activité** | cluster k3s, supervision Prometheus/Grafana, réplication MySQL GTID de A vers B, sauvegardes horaires, bascule DNS (`www.hagate.lab`), règles de tunnel au moindre privilège, exercice de bascule et de retour avec mesure du RPO et du RTO | [`disaster-recovery`](https://github.com/Chaksterr/HAGate/tree/disaster-recovery) |
+
+La v1 protège contre la perte d'**une machine** dans un site. La v2 protège contre la perte d'**un site entier** : le site A est en production et le site B est un site de secours tiède qui peut prendre le relais.
+
+Le rapport complet des deux versions (chapitre 1 : v1, chapitre 2 : v2) est [`report/rapport-complet.pdf`](https://github.com/Chaksterr/HAGate/blob/disaster-recovery/report/rapport-complet.pdf) sur la branche `disaster-recovery`.
 
 ## Sommaire
 

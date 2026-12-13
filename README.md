@@ -1,6 +1,6 @@
 # 🔐 HAGate
 
-**Two company sites joined by an encrypted IPsec tunnel, each one publishing a highly available web app behind an OPNsense firewall.**
+**Two company sites joined by an encrypted IPsec tunnel, each one publishing a highly available web app behind an OPNsense firewall (v1), then protected by a disaster recovery plan between the two sites (v2).**
 
 ![OPNsense](https://img.shields.io/badge/OPNsense-26.7-D94F00?logo=opnsense&logoColor=white) ![IPsec](https://img.shields.io/badge/IPsec-IKEv2%20%2F%20ESP-7C3AED) ![HAProxy](https://img.shields.io/badge/HAProxy-reverse%20proxy-106DA9) ![Keepalived](https://img.shields.io/badge/Keepalived-VRRP-D97706) ![Vagrant](https://img.shields.io/badge/Vagrant-2.4-1868F2?logo=vagrant&logoColor=white) ![Ansible](https://img.shields.io/badge/Ansible-2.14%2B-EE0000?logo=ansible&logoColor=white)
 
@@ -14,6 +14,17 @@ Two sites go in, each with an OPNsense firewall and four Ubuntu VMs. Out come a 
 | B | Mohamed Ali Djemal | `10.15.15.0/24` | [`site-b/`](site-b/) |
 
 **Status:** Site A and Site B are built and tested (parts 1 to 5). The IPsec tunnel (part 6) is configured together.
+
+## Versions
+
+| Version | What it adds | Branch |
+|---|---|---|
+| **v1: secure two-site interconnection** | OPNsense firewall and NAT, HAProxy + Keepalived high availability, IKEv2/ESP tunnel between the two LANs | `main` (this branch, documented below) |
+| **v2: disaster recovery plan** | k3s cluster, Prometheus/Grafana monitoring, MySQL GTID replication from A to B, hourly backups, DNS failover (`www.hagate.lab`), least-privilege tunnel rules, failover and failback drill with measured RPO/RTO | [`disaster-recovery`](https://github.com/Chaksterr/HAGate/tree/disaster-recovery) |
+
+v1 protects against the loss of **one machine** inside a site. v2 protects against the loss of **a whole site**: site A is production and site B is a warm standby that can take over.
+
+The full report covering both versions (chapter 1: v1, chapter 2: v2) is [`report/rapport-complet.pdf`](https://github.com/Chaksterr/HAGate/blob/disaster-recovery/report/rapport-complet.pdf) on the `disaster-recovery` branch.
 
 ## Contents
 
